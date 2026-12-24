@@ -1057,7 +1057,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
       setExporting(true);
       setBackupMessage(null);
       const folder = typeof dest === "string" ? dest : dest[0];
-      const path = `${folder}/carrel-backup-${new Date().toISOString().slice(0, 10)}.zip`;
+      const path = `${folder}/leitor-backup-${new Date().toISOString().slice(0, 10)}.zip`;
       await invoke("export_library", { destPath: path, includeFiles });
       setBackupMessage(t("settings.exportedTo", { path }));
     } catch (err) {
@@ -2917,7 +2917,7 @@ export default function SettingsPanel({ open, onClose }: SettingsPanelProps) {
               <p className="text-xs text-ink-muted pt-1">
                 {t("settings.aboutFullNotice")}{" "}
                 <a
-                  href="https://github.com/mikedamoiseau/carrel/blob/main/THIRD_PARTY_LICENSES.md"
+                  href="https://github.com/Leinimer/Leitor/blob/main/THIRD_PARTY_LICENSES.md"
                   target="_blank"
                   rel="noreferrer"
                   className="text-accent hover:underline"

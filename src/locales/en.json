@@ -290,7 +290,7 @@
       "dark": "Dark"
     },
     "includeCover": "Include cover",
-    "includeWordmark": "Show Carrel wordmark",
+    "includeWordmark": "Show Leitor wordmark",
     "copyImage": "Copy image",
     "savePng": "Save as PNG…",
     "toasts": {
@@ -323,7 +323,7 @@
 
   "plugins": {
     "section": "Plugins",
-    "intro": "Plugins are small scripts that react to events in Carrel — like tagging books on import or notifying you when you finish one. Only install plugins from sources you trust.",
+    "intro": "Plugins are small scripts that react to events in Leitor — like tagging books on import or notifying you when you finish one. Only install plugins from sources you trust.",
     "reload": "Reload plugins",
     "reloadSuccess": "Plugins reloaded",
     "installSuccess": "Plugin installed",
@@ -360,8 +360,8 @@
     "title": "Settings",
     "closeLabel": "Close settings",
     "searchPlaceholder": "Search settings…",
-    "analyticsTitle": "Help improve Carrel?",
-    "analyticsMessage": "Carrel can send anonymous usage statistics (app launches, your OS and version) to help us understand how many people use the app. No personal data, book titles, or library contents are ever sent. You can change this anytime in Settings.",
+    "analyticsTitle": "Help improve Leitor?",
+    "analyticsMessage": "Leitor can send anonymous usage statistics (app launches, your OS and version) to help us understand how many people use the app. No personal data, book titles, or library contents are ever sent. You can change this anytime in Settings.",
     "analyticsEnable": "Enable",
     "analyticsNotNow": "Not now",
     "analyticsToggle": "Send anonymous usage statistics",
@@ -484,7 +484,7 @@
     "rerunWizard": "Re-run setup wizard",
     "general": "General",
     "launchAtStartup": "Launch at startup",
-    "launchAtStartupHint": "Start Carrel automatically when you log in",
+    "launchAtStartupHint": "Start Leitor automatically when you log in",
     "autoStartFailed": "Failed to change autostart: {{error}}",
     "showContinueReading": "Show Continue Reading section",
     "showContinueReadingHint": "Display recently opened books at the top of the library",
@@ -495,7 +495,7 @@
     "autoFocusNewBooks": "Auto-focus new books",
     "autoFocusNewBooksHint": "Enter focus mode when opening a newly imported book",
     "updateCheckOnStartup": "Check for updates on startup",
-    "updateCheckOnStartupHint": "When Carrel starts, quietly check GitHub for a newer release.",
+    "updateCheckOnStartupHint": "When Leitor starts, quietly check GitHub for a newer release.",
     "remoteAccess": "Remote Access",
     "remoteAccessDescriptions": {
       "webUiCheckbox": "Web UI",
@@ -543,15 +543,15 @@
     "changeLockButton": "Change password",
     "removeLockButton": "Remove lock",
     "removeLockConfirmTitle": "Remove profile lock?",
-    "removeLockConfirmMessage": "Anyone who can open Carrel will be able to switch into this profile without a password.",
+    "removeLockConfirmMessage": "Anyone who can open Leitor will be able to switch into this profile without a password.",
     "removeLockConfirm": "Remove lock",
     "lockSetSuccess": "Profile lock set.",
     "lockChangedSuccess": "Profile lock changed.",
     "lockRemovedSuccess": "Profile lock removed.",
     "remoteBackup": "Remote Backup",
     "aboutSection": "About",
-    "aboutVersion": "Carrel {{version}}",
-    "aboutTagline": "Carrel",
+    "aboutVersion": "Leitor {{version}}",
+    "aboutTagline": "Leitor",
     "aboutLicense": "Released under the MIT License.",
     "thirdPartyHeading": "Third-party components",
     "dynamicallyLinked": "dynamically linked",
@@ -850,7 +850,7 @@
     "unlocking": "Unlocking…",
     "cantSignIn": "Can't sign in?",
     "recoveryTitle": "Remove profile lock?",
-    "recoveryMessage": "This removes the lock without the old password. It won't touch your books or your library — anyone who can open Carrel afterward will be able to switch into this profile without a password.",
+    "recoveryMessage": "This removes the lock without the old password. It won't touch your books or your library — anyone who can open Leitor afterward will be able to switch into this profile without a password.",
     "recoveryConfirm": "Remove lock",
     "resetting": "Removing…"
   },
@@ -983,7 +983,7 @@
 
   "onboarding": {
     "welcome": {
-      "title": "Welcome to Carrel",
+      "title": "Welcome to Leitor",
       "subtitle": "Your personal reading companion. Let's get you set up in a few quick steps.",
       "cta": "Get Started",
       "skip": "Skip",
@@ -1034,10 +1034,10 @@
   },
 
   "whatsNew": {
-    "bannerTitle": "Carrel {{version}}",
+    "bannerTitle": "Leitor {{version}}",
     "bannerSummary": "{{title}} and more",
     "bannerCta": "See what's new",
-    "modalTitle": "What's New in Carrel {{version}}",
+    "modalTitle": "What's New in Leitor {{version}}",
     "modalFullChangelog": "See full changelog",
     "settingsButton": "Release Notes",
     "trayLabel": "What's New"
@@ -1047,7 +1047,7 @@
     "titleAvailable": "Update available",
     "titleUpToDate": "You're up to date",
     "titleError": "Couldn't check for updates",
-    "newVersion": "Carrel {{version}} is available.",
+    "newVersion": "Leitor {{version}} is available.",
     "currentVersion": "You have {{version}}.",
     "upToDateBody": "You're on the latest version ({{version}}).",
     "errorBody": "Couldn't check for updates. Try again later.",
@@ -1114,7 +1114,7 @@
     "continueHeading": "Still saved",
     "continueHighlights": "Highlights and bookmarks — they stay in their lists",
     "continueLibrary": "The book stays in your library",
-    "restartNote": "Resets to off every time you open Carrel — it never carries over between sessions."
+    "restartNote": "Resets to off every time you open Leitor — it never carries over between sessions."
   },
 
   "kids": {

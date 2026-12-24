@@ -217,7 +217,7 @@ async fn root_catalog() -> Response {
     );
 
     let xml = render_feed(&FeedOptions {
-        title: "Carrel Library",
+        title: "Leitor Library",
         feed_id: "urn:carrel:root",
         entries: &[entries],
         self_href: "/opds",
@@ -2281,7 +2281,7 @@ mod tests {
 <feed xmlns="http://www.w3.org/2005/Atom"
       xmlns:opds="http://opds-spec.org/2010/catalog">
   <id>urn:carrel:root</id>
-  <title>Carrel Library</title>
+  <title>Leitor Library</title>
   <updated>2026-09-04T07:22:25Z</updated>
   <link rel="self" href="/opds" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
   <link rel="start" href="/opds" type="application/atom+xml;profile=opds-catalog;kind=navigation"/>
@@ -2380,8 +2380,8 @@ mod tests {
 
     const EXPECTED_OPENSEARCH_XML: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
-  <ShortName>Carrel</ShortName>
-  <Description>Search the Carrel library</Description>
+  <ShortName>Leitor</ShortName>
+  <Description>Search the Leitor library</Description>
   <InputEncoding>UTF-8</InputEncoding>
   <Url type="application/atom+xml;profile=opds-catalog;kind=acquisition" template="http://192.168.0.50:7788/opds/search?q={searchTerms}"/>
 </OpenSearchDescription>"#;

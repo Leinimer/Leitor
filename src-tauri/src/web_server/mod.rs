@@ -389,7 +389,7 @@ pub fn get_local_ip() -> Option<String> {
 /// text ever changes — a mismatch here means the browser silently blocks the
 /// script instead of erroring, so `test_csp_allows_theme_bootstrap_script_hash`
 /// exists to catch drift in CI.
-const THEME_BOOTSTRAP_SCRIPT_HASH: &str = "'sha256-49QkYHwfN2ynPleLv4yaOqJf59H4tRu6P3+IGG901M8='";
+const THEME_BOOTSTRAP_SCRIPT_HASH: &str = "'sha256-5a8zeC6wztIgflINHeMKYK93W1f6xv9UAdvqg9BetFY='";
 
 /// Middleware that adds security headers to all responses (R3-3).
 /// Hex-encoded profile name, used as the `x-carrel-profile` response header.
@@ -2068,7 +2068,7 @@ mod tests {
             .to_str()
             .unwrap()
             .to_string();
-        assert!(disp.contains("carrel-export-"));
+        assert!(disp.contains("leitor-export-"));
         assert!(disp.ends_with(".zip\""));
 
         let bytes = resp.bytes().await.unwrap();
@@ -2077,7 +2077,7 @@ mod tests {
         assert_eq!(archive.len(), 1);
         let mut entry = archive.by_index(0).unwrap();
         let name = entry.name().unwrap().into_owned();
-        assert!(name.starts_with("carrel-export-"));
+        assert!(name.starts_with("leitor-export-"));
         assert!(name.ends_with(".json"));
         let mut contents = String::new();
         std::io::Read::read_to_string(&mut entry, &mut contents).unwrap();
@@ -6151,7 +6151,7 @@ mod tests {
         const MANIFEST_JSON: &str = include_str!("static/manifest.json");
         let value: serde_json::Value =
             serde_json::from_str(MANIFEST_JSON).expect("manifest.json must be valid JSON");
-        assert_eq!(value["name"], "Carrel");
+        assert_eq!(value["name"], "Leitor");
         assert_eq!(value["display"], "standalone");
         assert!(value["theme_color"].is_string());
         assert!(value["background_color"].is_string());

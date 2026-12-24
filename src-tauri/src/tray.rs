@@ -6,9 +6,7 @@ use tauri::{
 
 use crate::commands::AppState;
 
-/// damoiseau.xyz path is mid-migration from `folio` to `carrel` — this is the
-/// post-migration URL, prepared ahead of the site catching up.
-const USER_GUIDE_URL: &str = "https://damoiseau.xyz/docs/carrel/user-guide/";
+const USER_GUIDE_URL: &str = "https://github.com/Leinimer/Leitor/blob/main/docs/USER_GUIDE.md";
 
 /// Build (or rebuild) the tray menu showing both surface toggles.
 pub fn build_tray_menu(
@@ -17,7 +15,7 @@ pub fn build_tray_menu(
     opds_enabled: bool,
     server_running: bool,
 ) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
-    let show_item = MenuItemBuilder::with_id("show", "Show Carrel").build(app)?;
+    let show_item = MenuItemBuilder::with_id("show", "Show Leitor").build(app)?;
     let whats_new = MenuItemBuilder::with_id("whats_new", "What's New").build(app)?;
     let check_update = MenuItemBuilder::with_id("check_update", "Check for Updates").build(app)?;
     let user_guide = MenuItemBuilder::with_id("user_guide", "User Guide").build(app)?;
@@ -44,7 +42,7 @@ pub fn build_tray_menu(
 
     let sep2 = PredefinedMenuItem::separator(app)?;
 
-    let quit_item = MenuItemBuilder::with_id("quit", "Quit Carrel").build(app)?;
+    let quit_item = MenuItemBuilder::with_id("quit", "Quit Leitor").build(app)?;
 
     MenuBuilder::new(app)
         .item(&show_item)
@@ -99,7 +97,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 } else {
                     // Window was destroyed — recreate it
                     let _ = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-                        .title("Carrel")
+                        .title("Leitor")
                         .inner_size(800.0, 600.0)
                         .build();
                 }
@@ -112,7 +110,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                     let _ = window.emit("whats-new-open", ());
                 } else {
                     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-                        .title("Carrel")
+                        .title("Leitor")
                         .inner_size(800.0, 600.0)
                         .build();
                     if let Ok(w) = window {
@@ -132,7 +130,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                     let _ = window.emit("check-update-open", ());
                 } else {
                     let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
-                        .title("Carrel")
+                        .title("Leitor")
                         .inner_size(800.0, 600.0)
                         .build();
                     if let Ok(w) = window {

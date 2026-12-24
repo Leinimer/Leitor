@@ -1,9 +1,9 @@
 import { expect } from "@wdio/globals";
 
-describe("Carrel App - Smoke Test", () => {
+describe("Leitor App - Smoke Test", () => {
   it("should launch and show the correct window title", async () => {
     const title = await browser.getTitle();
-    expect(title).toBe("Carrel");
+    expect(title).toBe("Leitor");
   });
 
   it("should render the app container", async () => {
@@ -11,11 +11,11 @@ describe("Carrel App - Smoke Test", () => {
     await expect(app).toBeExisting();
   });
 
-  it("should display the Carrel logo/link in navigation", async () => {
+  it("should display the Leitor logo/link in navigation", async () => {
     const logo = await browser.$('a[href="/"]');
     await logo.waitForExist({ timeout: 10000 });
     const text = await logo.getText();
-    expect(text).toContain("Carrel");
+    expect(text).toContain("Leitor");
   });
 
   it("should show the settings button in the header", async () => {

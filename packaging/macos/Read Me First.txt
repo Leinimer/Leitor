@@ -1,23 +1,23 @@
-CARREL FOR macOS — READ ME FIRST
+LEITOR FOR macOS — READ ME FIRST
 ================================
 
-Due to macOS security policy, macOS may say that Carrel is "damaged" or
+Due to macOS security policy, macOS may say that Leitor is "damaged" or
 cannot be opened even though the download is intact. One Terminal command
 fixes it.
 
-INSTALL CARREL
+INSTALL LEITOR
 --------------
 
-1. Drag Carrel.app into the Applications folder.
+1. Drag Leitor.app into the Applications folder.
 2. Open the Terminal app (Applications > Utilities > Terminal, or search
    for "Terminal" with Spotlight).
 3. Paste this command and press Return:
 
-    xattr -cr /Applications/Carrel.app
+    xattr -cr /Applications/Leitor.app
 
-4. Open Carrel normally from Applications.
+4. Open Leitor normally from Applications.
 
-The command removes the macOS extended attributes that block Carrel. It
+The command removes the macOS extended attributes that block Leitor. It
 does not require sudo, change system security settings, connect to the
 internet, or modify any other application. You normally need to do this
 only once after each installation or update.
@@ -25,7 +25,7 @@ only once after each installation or update.
 SECURITY NOTE
 -------------
 
-Only do this for a Carrel DMG downloaded from the project's official
+Only do this for a Leitor DMG downloaded from the project's official
 GitHub Releases page:
 
-    https://github.com/mikedamoiseau/carrel/releases
+    https://github.com/Leinimer/Leitor/releases

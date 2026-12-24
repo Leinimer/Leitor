@@ -41,11 +41,11 @@ function trusted(raw: string, pathOk: (p: string) => boolean): boolean {
 }
 
 export function isTrustedReleaseUrl(raw: string): boolean {
-  return trusted(raw, (p) => p.startsWith("/mikedamoiseau/carrel/releases/tag/"));
+  return trusted(raw, (p) => p.startsWith("/Leinimer/Leitor/releases/tag/"));
 }
 
 export function isTrustedChangelogUrl(raw: string): boolean {
-  return trusted(raw, (p) => p === "/mikedamoiseau/carrel/releases" || p === "/mikedamoiseau/carrel/releases/");
+  return trusted(raw, (p) => p === "/Leinimer/Leitor/releases" || p === "/Leinimer/Leitor/releases/");
 }
 
 interface Props {

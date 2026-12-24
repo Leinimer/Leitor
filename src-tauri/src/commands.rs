@@ -8732,7 +8732,7 @@ fn friendly_sync_error(e: &crate::sync::SyncError) -> String {
                 .to_string()
         }
         crate::sync::SyncError::Malformed(_) => {
-            "Remote sync data is unreadable. It may have been created by a newer version of Carrel."
+            "Remote sync data is unreadable. It may have been created by a newer version of Leitor."
                 .to_string()
         }
     }

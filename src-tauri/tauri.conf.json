@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Carrel",
+  "productName": "Leitor",
   "version": "3.3.2",
   "identifier": "com.mike.carrel",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Carrel",
+        "title": "Leitor",
         "width": 1200,
         "height": 800,
         "minWidth": 960,

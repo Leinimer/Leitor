@@ -65,7 +65,8 @@
   // palette and updates live on its own when the OS preference changes, no
   // JS re-render needed. The index.html bootstrap script applies the same
   // stored value before first paint to avoid a flash of the wrong theme.
-  const THEME_STORAGE_KEY = "carrel_theme";
+  const THEME_STORAGE_KEY = "leitor_theme";
+  const LEGACY_THEME_STORAGE_KEY = "carrel_theme";
 
   // Finding 1: a bare localStorage.getItem/setItem call can throw
   // (SecurityError) under some browser configurations (e.g. Chrome "block
@@ -1140,7 +1141,14 @@
   // set to "system".
   const VALID_THEME_MODES = ["light", "dark", "system"];
   function readStoredThemeMode() {
-    const stored = safeStorageGet(THEME_STORAGE_KEY);
+    let stored = safeStorageGet(THEME_STORAGE_KEY);
+    if (stored === null) {
+      const legacy = safeStorageGet(LEGACY_THEME_STORAGE_KEY);
+      if (legacy !== null) {
+        stored = legacy;
+        safeStorageSet(THEME_STORAGE_KEY, legacy);
+      }
+    }
     return VALID_THEME_MODES.includes(stored) ? stored : "system";
   }
   let themeMode = readStoredThemeMode();
@@ -1398,10 +1406,10 @@
   // failed, instead of one blanket "Couldn't reach Carrel server" message for
   // network errors, HTTP errors, and bad JSON alike.
   function apiFailureToastMessage(e) {
-    return e instanceof ApiNetworkError ? "Couldn't reach Carrel server" : "Unexpected response";
+    return e instanceof ApiNetworkError ? "Couldn't reach Leitor server" : "Unexpected response";
   }
   function httpErrorToastMessage(status) {
-    return `Server error (${status}) — check the Carrel app`;
+    return `Server error (${status}) — check the Leitor app`;
   }
 
   // Finding 1: shared "this whole view failed to load" fallback for views
@@ -2046,7 +2054,7 @@
     resumePromptActive = false;
     app().innerHTML = `
       <div class="login">
-        <h1>Carrel</h1>
+        <h1>Leitor</h1>
         <input type="password" id="pin" placeholder="PIN" maxlength="8" autofocus>
         <button id="login-btn">Enter</button>
         <div class="error" id="login-error"></div>
@@ -2299,7 +2307,7 @@
   // just synced to a new hash while already in the library view.
   async function showLibrary(params) {
     currentView = "library";
-    document.title = "Carrel";
+    document.title = "Leitor";
     flushProgressSave();
     readerState = null;
     resumePromptActive = false;
@@ -2326,7 +2334,7 @@
     if (!existing) {
       app().innerHTML = `
         <div class="header">
-          <h1>Carrel</h1>
+          <h1>Leitor</h1>
           <input type="search" id="search" placeholder="Search books..." aria-label="Search books" value="${esc(activeQuery)}">
           <select id="sort-select" aria-label="Sort by">
             <option value="date_added">Recent</option>
@@ -2946,7 +2954,7 @@
   function showLibraryLoadError(message) {
     const contentEl = $("#library-content");
     if (contentEl) contentEl.innerHTML = '<div class="empty">Couldn&rsquo;t load your library.</div>';
-    showToast(message || "Couldn't reach Carrel server");
+    showToast(message || "Couldn't reach Leitor server");
   }
 
   // M4b: the cover as an object. `.cover-lift` is what rises on hover and
@@ -3439,7 +3447,7 @@
     if (dateStr) facts.push(`Added ${dateStr}`);
     const factsHtml = facts.length ? `<p class="detail-facts">${esc(facts.join(" · "))}</p>` : "";
 
-    document.title = `${book.title} — Carrel`;
+    document.title = `${book.title} — Leitor`;
     // The shell's cover node survives the final render: a cover flying in is
     // the element named for the transition, and a replacement would leave the
     // browser nothing to land on (and show a blank frame between thumb and full).
@@ -3620,7 +3628,7 @@
         } catch (e) {
           wantInFlight = false;
           if (wantBtn.isConnected) wantBtn.removeAttribute("aria-busy");
-          showToast("Couldn't reach Carrel server");
+          showToast("Couldn't reach Leitor server");
           return;
         }
         if (resp.status === 401) { authenticated = false; showLogin(); return; }
@@ -3730,7 +3738,7 @@
         return;
       }
       if (!hashTargetsReader(id)) return;
-      document.title = `Reading: ${book.title} — Carrel`;
+      document.title = `Reading: ${book.title} — Leitor`;
 
       // MOBI and EPUB both render through the chapter-HTML endpoint; the
       // server-side `/api/books/:id/chapters/:index` route dispatches to
@@ -7659,7 +7667,7 @@
   // ── Stats ──────────────────────────────────────
   async function showStats() {
     currentView = "stats";
-    document.title = "Carrel";
+    document.title = "Leitor";
     flushProgressSave();
     readerState = null;
     resumePromptActive = false;
@@ -7749,7 +7757,7 @@
   // ── Collections ────────────────────────────────
   async function showCollections() {
     currentView = "collections";
-    document.title = "Carrel";
+    document.title = "Leitor";
     flushProgressSave();
     readerState = null;
     resumePromptActive = false;
@@ -7944,7 +7952,7 @@
   // view (list or review) on every filter/sort/delete/answer.
   async function showVocabularyScreen() {
     currentView = "vocabulary";
-    document.title = "Vocabulary — Carrel";
+    document.title = "Vocabulary — Leitor";
     flushProgressSave();
     readerState = null;
     resumePromptActive = false;
@@ -8696,7 +8704,7 @@
         resp = await kidsWrite("PUT", "/api/kids/series", { series, allowed });
       } catch (e) {
         if (btn.isConnected) btn.removeAttribute("aria-busy");
-        showToast("Couldn't reach Carrel server");
+        showToast("Couldn't reach Leitor server");
         return;
       }
       if (!resp) return;
@@ -8739,7 +8747,7 @@
               r = await kidsWrite("PUT", `/api/kids/books/${id}`, { override: btn.dataset.override });
             } catch (e) {
               host.removeAttribute("aria-busy");
-              showToast("Couldn't reach Carrel server");
+              showToast("Couldn't reach Leitor server");
               return;
             }
             if (!r) return;
@@ -8877,14 +8885,14 @@
     rerouteForKidsChange();
   }
 
-  const KIDS_LOCK_NOTE = "A parent can set a web PIN and a parents' code in the Carrel desktop app.";
+  const KIDS_LOCK_NOTE = "A parent can set a web PIN and a parents' code in the Leitor desktop app.";
 
   /// What a device that remembers Kids mode shows when this session couldn't
   /// be put back into it (`kidsLock`): no library, no header, only a way out
   /// for a parent, and Try again for when the server can hold Kids mode.
   function showKidsLock() {
     currentView = "kids-lock";
-    document.title = "Carrel";
+    document.title = "Leitor";
     flushProgressSave();
     readerState = null;
     resumePromptActive = false;
@@ -9172,7 +9180,7 @@
         body: JSON.stringify({ name }),
       });
     } catch (e) {
-      showToast("Couldn't reach Carrel server");
+      showToast("Couldn't reach Leitor server");
       return;
     }
     if (resp.status === 401) { authenticated = false; showLogin(); return; }
@@ -9302,8 +9310,8 @@
     app().innerHTML = `
       <div class="resume-prompt">
         <div class="resume-prompt-panel">
-          <h2>Carrel</h2>
-          <p>Couldn&rsquo;t reach the Carrel server. Check your connection and try again.</p>
+          <h2>Leitor</h2>
+          <p>Couldn&rsquo;t reach the Leitor server. Check your connection and try again.</p>
           <div class="resume-actions">
             <button class="btn-primary" id="retry-init-btn">Retry</button>
           </div>
@@ -9328,7 +9336,7 @@
   function renderOfflineLibrary(rows) {
     offlineMode = true;
     currentView = "library";
-    document.title = "Carrel";
+    document.title = "Leitor";
     offlineBookIds = new Set(rows.map((r) => r.id));
     const books = rows
       .slice()
@@ -9341,7 +9349,7 @@
         total_chapters: r.totalChapters,
       }));
     app().innerHTML = `
-      <div class="header"><h1>Carrel</h1>${kidsDeviceRemembered() ? kidsBadgeHtml() : ""}</div>
+      <div class="header"><h1>Leitor</h1>${kidsDeviceRemembered() ? kidsBadgeHtml() : ""}</div>
       <div class="offline-banner" role="status">
         <span>Offline — showing downloaded books</span>
         <button class="btn-secondary" id="offline-retry-btn">Retry</button>

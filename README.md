@@ -1,32 +1,32 @@
-# Carrel
+# Leitor
 
-> **Carrel was previously called Folio.** Everything carries over automatically —
+> **Leitor was previously called Carrel (and earlier, Folio).** Everything carries over automatically —
 > library, reading progress, highlights, bookmarks, settings, profiles, and
 > offline downloads. There is nothing to migrate and nothing to re-import.
 >
-> Most installers treat a renamed app as a *new* app, so on most platforms Carrel
-> arrives next to Folio rather than replacing it. Removing the old one is safe:
+> Most installers treat a renamed app as a *new* app, so on most platforms Leitor
+> arrives next to Carrel rather than replacing it. Removing the old one is safe:
 > your library and reading data live outside the app.
 >
-> | Upgrading from Folio via | What happens | What to do |
+> | Upgrading from Carrel via | What happens | What to do |
 > |---|---|---|
 > | Windows `.msi` | Upgrades in place | Nothing |
-> | Windows `-setup.exe` | Installs alongside | Uninstall "Folio" from **Settings → Apps** |
-> | macOS `.dmg` | Installs alongside | Drag `Folio.app` to the Trash |
-> | Linux `.deb` / `.rpm` | Installs alongside | `sudo apt remove folio` (or `dnf remove folio`) |
-> | Linux `.AppImage` | Separate file | Delete the old `Folio…AppImage` |
+> | Windows `-setup.exe` | Installs alongside | Uninstall "Carrel" from **Settings → Apps** |
+> | macOS `.dmg` | Installs alongside | Drag `Carrel.app` to the Trash |
+> | Linux `.deb` / `.rpm` | Installs alongside | `sudo apt remove carrel` (or `dnf remove carrel`) |
+> | Linux `.AppImage` | Separate file | Delete the old `Carrel…AppImage` |
 
 A local-first desktop app for people who want to read and organize the books they already own.
 
-![Carrel library](screenshots/01-library-light.png)
+![Leitor library](screenshots/01-library-light.png)
 
-Carrel is a cross-platform reader for EPUB, MOBI / AZW / AZW3, PDF, CBZ, and CBR. It keeps your library on your machine and gives you the tools to actually use it well: solid reading controls, sensible organization, metadata cleanup, highlights, profiles, backup, and OPDS catalog support.
+Leitor is a cross-platform reader for EPUB, MOBI / AZW / AZW3, PDF, CBZ, and CBR. It keeps your library on your machine and gives you the tools to actually use it well: solid reading controls, sensible organization, metadata cleanup, highlights, profiles, backup, and OPDS catalog support.
 
-## Why Carrel?
+## Why Leitor?
 
 A lot of reading apps try to funnel you into a store, an account, or somebody else's ecosystem.
 
-Carrel is for the opposite case: you already have the files, and you want a better home for them.
+Leitor is for the opposite case: you already have the files, and you want a better home for them.
 
 - Local-first: your books and reading data stay on your machine
 - Built for owned files: EPUBs, PDFs, and comics without vendor lock-in
@@ -171,38 +171,38 @@ Carrel is for the opposite case: you already have the files, and you want a bett
 
 ## Feature requests
 
-Carrel is actively developed, and new feature requests are more than welcome!
-Open an issue on [GitHub](https://github.com/mikedamoiseau/carrel/issues) to
+Leitor is actively developed, and new feature requests are more than welcome!
+Open an issue on [GitHub](https://github.com/Leinimer/Leitor/issues) to
 suggest one or to report a bug.
 
 ## Installation
 
-Pre-built binaries are available on the [GitHub Releases page](https://github.com/mikedamoiseau/carrel/releases).
+Pre-built binaries are available on the [GitHub Releases page](https://github.com/Leinimer/Leitor/releases).
 
 ### macOS
 
-Open the `.dmg`, drag **Carrel.app** to **Applications**, then read **Read Me First.txt** in the DMG.
+Open the `.dmg`, drag **Leitor.app** to **Applications**, then read **Read Me First.txt** in the DMG.
 
 #### macOS Gatekeeper: "damaged" / "unidentified developer" warning
 
-Due to macOS security policy, macOS may block Carrel on first launch even though the download is intact. One Terminal command fixes it:
+Due to macOS security policy, macOS may block Leitor on first launch even though the download is intact. One Terminal command fixes it:
 
-1. Drag **Carrel.app** from the DMG into **Applications**.
+1. Drag **Leitor.app** from the DMG into **Applications**.
 2. Open **Terminal** and run:
 
 ```bash
-xattr -cr /Applications/Carrel.app
+xattr -cr /Applications/Leitor.app
 ```
 
-Then launch the app normally. The command clears the quarantine flag; it needs no sudo and touches nothing else. This is normally needed once after each installation or update, and is also documented in **Read Me First.txt** inside the DMG. Only do this for a DMG downloaded from Carrel's official GitHub Releases page.
+Then launch the app normally. The command clears the quarantine flag; it needs no sudo and touches nothing else. This is normally needed once after each installation or update, and is also documented in **Read Me First.txt** inside the DMG. Only do this for a DMG downloaded from Leitor's official GitHub Releases page.
 
 #### macOS SMB shares: import fails for accented filenames
 
-Importing from an SMB network share (NAS) can fail with `No such file or directory (os error 2)` for files whose names contain accented characters (`é`, `à`, …). This is a macOS SMB-client bug, not a Carrel one — the file is intact on the server but macOS cannot open it by name, in any application. Workarounds (rename on the server, copy via SSH, or mount over NFS) are described in the [User Guide](docs/USER_GUIDE.md#macos--import-from-a-network-share-fails-with-no-such-file-or-directory-os-error-2).
+Importing from an SMB network share (NAS) can fail with `No such file or directory (os error 2)` for files whose names contain accented characters (`é`, `à`, …). This is a macOS SMB-client bug, not a Leitor one — the file is intact on the server but macOS cannot open it by name, in any application. Workarounds (rename on the server, copy via SSH, or mount over NFS) are described in the [User Guide](docs/USER_GUIDE.md#macos--import-from-a-network-share-fails-with-no-such-file-or-directory-os-error-2).
 
 ### Windows
 
-Run the `.msi` installer and follow the prompts. MOBI support is statically linked into `carrel.exe` — no separate libmobi install is needed.
+Run the `.msi` installer and follow the prompts. MOBI support is statically linked into the application binary — no separate libmobi install is needed.
 
 ### Linux
 
@@ -312,7 +312,7 @@ to be downloaded. See `src-tauri/test-fixtures/README.md` for provenance.
 
 ## CI
 
-![CI](https://github.com/mikedamoiseau/carrel/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/Leinimer/Leitor/actions/workflows/ci.yml/badge.svg)
 
 ## License
 

@@ -1,6 +1,6 @@
 {
-  "name": "Carrel",
-  "short_name": "Carrel",
+  "name": "Leitor",
+  "short_name": "Leitor",
   "start_url": "/",
   "display": "standalone",
   "theme_color": "#c2714e",

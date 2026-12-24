@@ -559,8 +559,8 @@ pub fn opensearch_descriptor(search_href: &str) -> String {
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
-  <ShortName>Carrel</ShortName>
-  <Description>Search the Carrel library</Description>
+  <ShortName>Leitor</ShortName>
+  <Description>Search the Leitor library</Description>
   <InputEncoding>UTF-8</InputEncoding>
   <Url type="{ATOM_ACQ_TYPE}" template="{template}"/>
 </OpenSearchDescription>"#
@@ -1427,7 +1427,7 @@ mod tests {
     fn opensearch_descriptor_uses_caller_supplied_href() {
         let doc = opensearch_descriptor("https://example.test/opds/search?q={searchTerms}");
         assert!(doc.contains(r#"template="https://example.test/opds/search?q={searchTerms}""#));
-        assert!(doc.contains("<ShortName>Carrel</ShortName>"));
+        assert!(doc.contains("<ShortName>Leitor</ShortName>"));
     }
 
     #[test]

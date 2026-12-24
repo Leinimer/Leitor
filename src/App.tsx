@@ -211,7 +211,7 @@ function AppShell() {
             to="/"
             className="font-serif text-xl font-semibold tracking-tight text-ink hover:text-accent transition-colors duration-150"
           >
-            Carrel
+            Leitor
           </Link>
           {!adminHidden && <ProfileSwitcher onSwitch={handleProfileSwitch} />}
           <div className="flex-1" />
@@ -246,9 +246,8 @@ function AppShell() {
           )}
           {!adminHidden && <PrivateModeToggle />}
           <LanguageSwitcher />
-          {/* damoiseau.xyz path is mid-migration from folio to carrel; this is the post-migration URL */}
           <a
-            href="https://damoiseau.xyz/docs/carrel/user-guide/"
+            href="https://github.com/Leinimer/Leitor/blob/main/docs/USER_GUIDE.md"
             target="_blank"
             rel="noreferrer"
             className="p-2 text-ink-muted hover:text-ink transition-colors duration-150 rounded-lg hover:bg-warm-subtle focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"

@@ -11,7 +11,7 @@ interface WhatsNewModalProps {
   onClose: () => void;
 }
 
-const CHANGELOG_URL = "https://github.com/mikedamoiseau/carrel/blob/main/CHANGELOG.md";
+const CHANGELOG_URL = "https://github.com/Leinimer/Leitor/blob/main/CHANGELOG.md";
 
 function WhatsNewDialog({ release, onClose, state, onAnimationEnd }: WhatsNewModalProps & PresenceProps) {
   const { t } = useTranslation();

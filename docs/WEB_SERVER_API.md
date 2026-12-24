@@ -1,6 +1,6 @@
-# Carrel Web Server API
+# Leitor Web Server API
 
-Carrel embeds an HTTP server that lets you browse and read your library from any device on the local network.
+Leitor embeds an HTTP server that lets you browse and read your library from any device on the local network.
 
 ## Getting Started
 

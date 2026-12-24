@@ -292,7 +292,7 @@ test.describe("web UI Kids mode", () => {
     await page.reload();
     await expect(lockScreen(page)).toBeVisible();
     await expect(
-      page.getByText("A parent can set a web PIN and a parents' code in the Carrel desktop app."),
+      page.getByText("A parent can set a web PIN and a parents' code in the Leitor desktop app."),
     ).toBeVisible();
     await expectNoBookTitles(page);
     // With no PIN nothing can check a parent, so there is no way out here.
