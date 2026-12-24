@@ -582,18 +582,12 @@ export default function ReaderPane({
           }
         }
 
-        // Warm the page cache now that the resume page is known, so the
-        // format-specific "reserve the page the reader opens on" logic targets
-        // the actual resume page rather than page 0. Navigation to any
-        // not-yet-cached page still works — the backend serves it on demand —
-        // so this is purely an open-latency optimization.
+        // Resolve the saved position before preparing PDF pages so the backend
+        // can prioritize the exact page that the reader will display.
         if (bookInfo.format === "pdf") {
           // PDF imports already store the page count in books.total_chapters.
-          // Use that value immediately so the reader can mount without waiting
-          // for PDFium to scan the document and synchronously rasterize the
-          // resume page. The cache warm-up is launched in the background; page
-          // reads remain valid while it runs because get_pdf_page_bytes falls
-          // back to a direct render when no manifest exists yet.
+          // Use that value so the cache manifest can be established without
+          // reopening the PDF just to count pages.
           let count = bookInfo.total_chapters;
           if (!Number.isFinite(count) || count <= 0) {
             // Legacy/incomplete rows may not have a stored count. Only those
