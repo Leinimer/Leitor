@@ -616,14 +616,10 @@ export default function ReaderPane({
             restoringScroll.current = null;
           }
 
-          // Do not await this: prepare_pdf establishes the on-disk manifest,
-          // reserves the resume page, and starts the full background pass.
-          // The visible reader can load the requested page on demand while
-          // preparation proceeds, rather than showing a blocking "Loading
-          // page..." screen for the duration of PDFium's warm-up.
-          void invoke("prepare_pdf", { bookId, startPage: resumePage }).catch((prepareErr) => {
-            console.warn("PDF cache preparation failed; pages will render on demand:", prepareErr);
-          });
+          // Cache preparation is intentionally deferred until PageViewer reports
+          // that this first page is already visible. Starting PDFium's page-count
+          // and prerender work before the first render would contend for PDFium's
+          // global lock and delay the page the user is waiting to see.
         } else if (bookInfo.format === "cbz" || bookInfo.format === "cbr") {
           // Page 0 + `startPage` are extracted eagerly; the rest stream in the
           // background (surfaced via the comic-extract-progress bar).
@@ -1165,6 +1161,15 @@ export default function ReaderPane({
     if (!effectivePersist || !bookId || loading || isContinuous || !isHtmlBook) return;
     saveProgress(0);
   }, [chapterIndex, effectivePersist]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const preparePdfCacheAfterFirstPage = useCallback((pageIndex: number) => {
+    if (bookFormat !== "pdf" || !bookId) return;
+    // The first page is already on screen. Prepare the persistent page cache
+    // only now, so PDFium's count/prerender work cannot delay the initial view.
+    void invoke("prepare_pdf", { bookId, startPage: pageIndex }).catch((prepareErr) => {
+      console.warn("PDF cache preparation failed; pages will render on demand:", prepareErr);
+    });
+  }, [bookFormat, bookId]);
 
   const handleFixedPageChange = useCallback((pageIndex: number) => {
     setChapterIndex(pageIndex);
@@ -2890,6 +2895,7 @@ export default function ReaderPane({
                 format={bookFormat}
                 totalPages={pageCount}
                 initialPage={chapterIndex}
+                onInitialPageLoaded={preparePdfCacheAfterFirstPage}
                 onPageChange={handleFixedPageChange}
                 onPageJump={(target) => recordJump(target, 0)}
                 dualPage={dualPage}
