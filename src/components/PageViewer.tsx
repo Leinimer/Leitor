@@ -655,6 +655,9 @@ export default function PageViewer({
   // put forward pages first. A foreground turn adopts the same in-flight
   // promise through preloadInflightRef instead of starting a duplicate render.
   useEffect(() => {
+    // Always let the requested visible page finish first. Unlike the previous
+    // implementation, there is no debounce or idle-callback delay after that.
+    if (loading) return;
     let cancelled = false;
     const targets = computePreloadTargets({
       visibleLeft: spread.left,
@@ -692,7 +695,7 @@ export default function PageViewer({
     return () => {
       cancelled = true;
     };
-  }, [spread.left, spread.right, dualPage, totalPages, preloadPage, renderWidth, isPdf]);
+  }, [loading, spread.left, spread.right, dualPage, totalPages, preloadPage, renderWidth, isPdf]);
 
   const goTo = useCallback(
     (index: number) => {
