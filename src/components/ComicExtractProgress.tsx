@@ -41,7 +41,7 @@ export default function ComicExtractProgress({
   if (compact) {
     return (
       <div
-        className="fixed bottom-5 right-5 z-50 flex h-8 w-8 items-center justify-center rounded-full border border-warm-border/70 bg-surface/85 shadow-sm backdrop-blur-sm"
+        className="fixed bottom-20 right-5 z-50 flex h-8 w-8 items-center justify-center rounded-full border border-warm-border/70 bg-surface/85 shadow-sm backdrop-blur-sm"
         role="status"
         aria-live="polite"
         aria-label={t(labelKey, { loaded, total })}
