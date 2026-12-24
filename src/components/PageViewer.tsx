@@ -116,8 +116,6 @@ export default function PageViewer({
 
   const [leftImageData, setLeftImageData] = useState<string | null>(null);
   const [rightImageData, setRightImageData] = useState<string | null>(null);
-  const leftImageDataRef = useRef<string | null>(null);
-  leftImageDataRef.current = leftImageData;
   // Identity of the bitmap each <img>'s current src REPRESENTS ({bookId, page}),
   // stored in lockstep with the blob URL (same update in the page-load effect).
   // The <img>'s onLoad records this identity (via a ref, to avoid the
