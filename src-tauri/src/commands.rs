@@ -806,11 +806,80 @@ pub async fn import_book(
             page_cache_storage(&app),
         ) {
             let book_id = book.id.clone();
+            let private_mode = state.private_mode.clone();
+            let foreground_renders = state.active_foreground_renders.clone();
+            let max_cache_bytes = page_cache::DEFAULT_MAX_CACHE_SIZE_MB
+                .saturating_mul(1024 * 1024);
+
+            // Build the PDF page cache after the import dialog has returned.
+            // The first page makes the book immediately available; the
+            // background pass then fills the rest so later opens and page
+            // turns use local cached images instead of cold PDFium renders.
+            // Foreground reads always take priority, and private mode can stop
+            // the pass without writing additional page content.
             tauri::async_runtime::spawn_blocking(move || {
-                if let Err(error) =
-                    page_cache::ensure_pdf_prewarmed(&cache, &book_id, &book_hash, &file_path, 1)
-                {
-                    log::warn!("initial PDF page cache warm-up failed for {book_id}: {error}");
+                use std::sync::atomic::Ordering;
+
+                if private_mode.load(Ordering::SeqCst) {
+                    return;
+                }
+
+                let manifest = match page_cache::ensure_pdf_prewarmed(
+                    &cache,
+                    &book_id,
+                    &book_hash,
+                    &file_path,
+                    1,
+                ) {
+                    Ok(manifest) => manifest,
+                    Err(error) => {
+                        log::warn!(
+                            "initial PDF page cache warm-up failed for {book_id}: {error}"
+                        );
+                        return;
+                    }
+                };
+
+                if private_mode.load(Ordering::SeqCst) || manifest.page_count <= 1 {
+                    return;
+                }
+
+                let abort_private = private_mode.clone();
+                let throttle_private = private_mode.clone();
+                let throttle_foreground = foreground_renders.clone();
+                let throttle = move || {
+                    while throttle_foreground.load(Ordering::SeqCst) > 0
+                        && !throttle_private.load(Ordering::SeqCst)
+                    {
+                        std::thread::sleep(std::time::Duration::from_millis(25));
+                    }
+                };
+
+                match page_cache::prerender_pdf_remaining(
+                    &cache,
+                    &book_hash,
+                    &file_path,
+                    max_cache_bytes,
+                    |_, _| {},
+                    move || abort_private.load(Ordering::SeqCst),
+                    throttle,
+                ) {
+                    Ok(outcome) => {
+                        log::info!(
+                            "PDF import cache ready for {book_id}: {}/{} pages cached",
+                            outcome.cached_total,
+                            outcome.page_count
+                        );
+                        if !private_mode.load(Ordering::SeqCst) {
+                            let _ = page_cache::run_eviction(
+                                &cache,
+                                page_cache::DEFAULT_MAX_CACHE_SIZE_MB,
+                            );
+                        }
+                    }
+                    Err(error) => {
+                        log::warn!("PDF import background cache failed for {book_id}: {error}");
+                    }
                 }
             });
         }
