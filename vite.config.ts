@@ -32,8 +32,11 @@ export default defineConfig(async () => ({
         }
       : undefined,
     watch: {
-      // 3. tell Vite to ignore watching `src-tauri`
-      ignored: ["**/src-tauri/**"],
+      // Ignore native Rust/Tauri build output as well as the Tauri source tree.
+      // Cargo writes and replaces DLLs under the root `target/` directory
+      // while `tauri dev` is compiling. Watching those files makes Vite's
+      // recursive watcher race with the linker on Windows (EBUSY on carrel_lib.dll).
+      ignored: ["**/src-tauri/**", "**/target/**"],
     },
   },
 }));
