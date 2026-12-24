@@ -15,6 +15,8 @@ interface ComicExtractProgressProps {
   labelKey?: string;
   /** Fired when the user dismisses the bar. */
   onDismiss: () => void;
+  /** Render a discreet corner indicator instead of the full progress pill. */
+  compact?: boolean;
 }
 
 /**
@@ -31,9 +33,25 @@ export default function ComicExtractProgress({
   total,
   labelKey = "reader.preparingPagesProgress",
   onDismiss,
+  compact = false,
 }: ComicExtractProgressProps) {
   const { t } = useTranslation();
   const percent = comicExtractProgressPercent(loaded, total);
+
+  if (compact) {
+    return (
+      <div
+        className="fixed bottom-5 right-5 z-50 flex h-8 w-8 items-center justify-center rounded-full border border-warm-border/70 bg-surface/85 shadow-sm backdrop-blur-sm"
+        role="status"
+        aria-live="polite"
+        aria-label={t(labelKey, { loaded, total })}
+        title={t(labelKey, { loaded, total })}
+      >
+        <div className="h-4 w-4 rounded-full border-2 border-accent/25 border-t-accent animate-spin" />
+        <span className="sr-only">{t(labelKey, { loaded, total })}</span>
+      </div>
+    );
+  }
 
   return (
     <div
