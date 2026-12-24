@@ -806,8 +806,9 @@ export default function ReaderPane({
 
   // ---- Listen for background PDF prerender progress (F-4-5) ----
   // Reuses the shared comic-progress reducer/bar (approach b): the
-  // onInitialPageLoaded callback's second `prepare_pdf` call kicks off a background pass that emits
-  // throttled `pdf-prerender-progress` events, then a guaranteed terminal
+  // onInitialPageLoaded callback's second `prepare_pdf` call kicks off a
+  // background pass that emits throttled `pdf-prerender-progress` events,
+  // then a guaranteed terminal
   // event at pass end. That terminal event carries only {loaded,total} — no
   // "done" flag — and on honest PARTIAL coverage settles below 100% (the size
   // bound stopped the pass early). Since the bar's `loaded < total` visibility
