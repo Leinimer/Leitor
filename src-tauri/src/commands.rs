@@ -3275,11 +3275,9 @@ pub async fn prepare_pdf(
 ) -> CarrelResult<page_cache::CacheManifest> {
     let _t = state.ipc_metrics.time("prepare_pdf");
     // The frontend invokes this after the first visible page has loaded.
-    // Keep the legacy start_page argument for IPC compatibility; the first
-    // page is guaranteed to be present in the disk cache (new imports warm it
-    // in the background), and the background pass below fills the remaining
-    // pages without blocking the reader.
-    let _ = start_page;
+    // Warm page 0 for legacy books and the actual resume page in the background
+    // below; new imports already warm page 0 before the first open.
+    let resume_page = start_page.unwrap_or(0);
     const PDF_PREWARM_PAGES: u32 = 1;
 
     let (book, max_size_mb) = {
@@ -3355,6 +3353,7 @@ pub async fn prepare_pdf(
         let bg_book_id = book_id.clone();
         let bg_hash = book_hash.to_string();
         let bg_path = file_path.clone();
+        let bg_resume_page = resume_page.min(manifest.page_count.saturating_sub(1));
         let max_size_bytes = max_size_mb.saturating_mul(1024 * 1024);
         // Live private-mode flag (B-M1). The spawn-time check above skips the
         // pass when private is already on; this shared atomic lets the running
@@ -3383,6 +3382,23 @@ pub async fn prepare_pdf(
                     std::thread::sleep(std::time::Duration::from_millis(50));
                 }
             };
+            // A legacy book may not have had its resume page cached yet.
+            // Populate that exact page before the sequential background pass,
+            // so the next open can display the saved position from disk.
+            if !bg_private.load(Ordering::SeqCst) {
+                if let Err(error) = page_cache::get_or_render_pdf_page_with_eviction(
+                    &bg_storage,
+                    &bg_hash,
+                    &bg_path,
+                    bg_resume_page,
+                    || {},
+                    false,
+                ) {
+                    log::warn!(
+                        "resume PDF page cache warm-up failed for {bg_book_id} page {bg_resume_page}: {error}"
+                    );
+                }
+            }
             let outcome = page_cache::prerender_pdf_remaining(
                 &bg_storage,
                 &bg_hash,
