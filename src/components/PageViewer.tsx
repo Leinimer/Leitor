@@ -647,10 +647,10 @@ export default function PageViewer({
     };
   }, [spread.left, spread.right, loadPageCached, renderWidth, retryCount]);
 
-  // Start warming adjacent pages immediately when the visible target changes.
-  // The previous implementation waited for loading=false, a 250ms debounce
-  // and requestIdleCallback. On PDFs that meant the next page often began
-  // rendering only after the user had already requested it. PDFium has a
+  // Start warming adjacent pages as soon as the requested bitmap is ready.
+  // The previous implementation then added a 250ms debounce and
+  // requestIdleCallback. On PDFs that meant the next page often began rendering
+  // only after the user had already requested it. PDFium has a
   // process-wide render lock, so keep one speculative request in flight and
   // put forward pages first. A foreground turn adopts the same in-flight
   // promise through preloadInflightRef instead of starting a duplicate render.
