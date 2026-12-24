@@ -3344,10 +3344,11 @@ pub async fn prepare_pdf(
 ) -> CarrelResult<page_cache::CacheManifest> {
     let _t = state.ipc_metrics.time("prepare_pdf");
     // The frontend invokes this after the first visible page has loaded.
-    // Warm page 0 for legacy books and the actual resume page in the background
-    // below; new imports already warm page 0 before the first open.
+    // Establish only the manifest here; the saved resume page is prioritized
+    // in the background task below. Re-rendering page 0 here wastes a full
+    // PDFium pass when the reader resumed in the middle of the document.
     let resume_page = start_page.unwrap_or(0);
-    const PDF_PREWARM_PAGES: u32 = 1;
+    const PDF_PREWARM_PAGES: u32 = 0;
 
     let (book, max_size_mb) = {
         let conn = state.active_db()?.get()?;
@@ -3387,12 +3388,25 @@ pub async fn prepare_pdf(
         book_hash,
         PDF_PREWARM_PAGES
     );
-    let manifest = page_cache::ensure_pdf_prewarmed(
+    // Imported PDFs already store their page count in the book record.
+    // Reuse it instead of reopening the PDF just to count pages. Only legacy
+    // rows without a count need the slower PDFium fallback.
+    let page_count = if book.total_chapters > 0 {
+        book.total_chapters
+    } else {
+        pdf::get_page_count(&file_path)?
+    };
+    let manifest = page_cache::ensure_pdf_prewarmed_with_renderer(
         &storage,
         &book_id,
         book_hash,
-        &file_path,
+        page_count,
         PDF_PREWARM_PAGES,
+        |_| {
+            Err(CarrelError::internal(
+                "PDF manifest setup unexpectedly requested a page render",
+            ))
+        },
     )?;
     page_cache::page_dbg!(
         "prepare_pdf done: page_count={} elapsed={:?}",
@@ -3437,6 +3451,7 @@ pub async fn prepare_pdf(
         // over a network-mounted library and foreground renders can exceed the
         // reader's load timeout).
         let bg_foreground = state.active_foreground_renders.clone();
+        let resume_foreground = bg_foreground.clone();
         tauri::async_runtime::spawn_blocking(move || {
             use std::sync::atomic::Ordering;
             let emit_private = bg_private.clone();
@@ -3455,6 +3470,9 @@ pub async fn prepare_pdf(
             // Populate that exact page before the sequential background pass,
             // so the next open can display the saved position from disk.
             if !bg_private.load(Ordering::SeqCst) {
+                // Give the saved resume page priority over any other background
+                // PDF fill task (for example, one started at import time).
+                let _resume_priority = ForegroundRenderGuard::new(resume_foreground);
                 if let Err(error) = page_cache::get_or_render_pdf_page_with_eviction(
                     &bg_storage,
                     &bg_hash,
@@ -3467,6 +3485,7 @@ pub async fn prepare_pdf(
                         "resume PDF page cache warm-up failed for {bg_book_id} page {bg_resume_page}: {error}"
                     );
                 }
+                drop(_resume_priority);
             }
             let outcome = page_cache::prerender_pdf_remaining(
                 &bg_storage,
