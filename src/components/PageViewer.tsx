@@ -78,6 +78,8 @@ interface PageViewerProps {
   totalPages: number;
   initialPage?: number;
   onPageChange?: (pageIndex: number) => void;
+  /** Fired once the first visible page bitmap has loaded for this book. */
+  onInitialPageLoaded?: (pageIndex: number) => void;
   /**
    * Fires when the user jumps to a non-adjacent page via the "Go to page"
    * input — distinct from prev/next sequential navigation. The receiver is
@@ -109,6 +111,7 @@ export default function PageViewer({
   totalPages,
   initialPage = 0,
   onPageChange,
+  onInitialPageLoaded,
   onPageJump,
   dualPage = false,
   mangaMode = false,
@@ -148,6 +151,7 @@ export default function PageViewer({
   const [rightDisplayedId, setRightDisplayedId] = useState<ImageId | null>(null);
   const leftImageIdRef = useRef<ImageId | null>(null);
   const rightImageIdRef = useRef<ImageId | null>(null);
+  const initialPageReadyBookRef = useRef<string | null>(null);
   leftImageIdRef.current = leftImageId;
   rightImageIdRef.current = rightImageId;
   const [loading, setLoading] = useState(true);
@@ -979,7 +983,14 @@ export default function PageViewer({
                   alt={`Page ${spread.left + 1} of ${totalPages}`}
                   className="max-h-full max-w-full object-contain rounded-sm shadow-[0_4px_24px_-4px_rgba(44,34,24,0.18)]"
                   draggable={false}
-                  onLoad={() => setLeftDisplayedId(leftImageIdRef.current)}
+                  onLoad={() => {
+                    const identity = leftImageIdRef.current;
+                    setLeftDisplayedId(identity);
+                    if (identity && initialPageReadyBookRef.current !== identity.bookId) {
+                      initialPageReadyBookRef.current = identity.bookId;
+                      onInitialPageLoaded?.(identity.page);
+                    }
+                  }}
                   onError={() =>
                     setError(t("reader.failedToLoadPage", { error: t("reader.imageDecodeError") }))
                   }
