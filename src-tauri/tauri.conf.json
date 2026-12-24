@@ -4,9 +4,9 @@
   "version": "3.3.2",
   "identifier": "com.mike.carrel",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "npm run tauri:prepare && npm run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run tauri:prepare && npm run build",
     "frontendDist": "../dist"
   },
   "app": {
