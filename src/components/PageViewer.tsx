@@ -563,8 +563,9 @@ export default function PageViewer({
     // no bitmap to show); covering the reader on every page turn makes normal
     // reading feel like a sequence of blocking page loads. The new bitmap
     // replaces the old one as soon as it is ready.
+    const sameBook = prevLoadKeyRef.current.book === bookId;
     const samePageReload =
-      prevLoadKeyRef.current.book === bookId &&
+      sameBook &&
       prevLoadKeyRef.current.left === spread.left &&
       prevLoadKeyRef.current.right === spread.right &&
       prevLoadKeyRef.current.retry === retryCount;
@@ -575,7 +576,7 @@ export default function PageViewer({
       retry: retryCount,
     };
     const hasVisibleBitmap = leftImageData !== null;
-    if (!samePageReload && !hasVisibleBitmap) setLoading(true);
+    if (!samePageReload && (!hasVisibleBitmap || !sameBook)) setLoading(true);
     setError(null);
     // NOTE: we deliberately do NOT clear leftDisplayedId/rightDisplayedId here.
     // The `imageLayerActive` identity predicate already deactivates the text
