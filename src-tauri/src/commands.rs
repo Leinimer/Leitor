@@ -799,12 +799,10 @@ pub async fn import_book(
     )?
     .into_book();
 
-    // Prepare the first PDF page in the disk cache after import, without
-    // extending the import dialog's wait time. The reader can then paint the
-    // cover/first page from local cached bytes on its first open. Pages read
-    // later are added lazily by get_pdf_page_bytes, so the saved resume page
-    // is already cached when the book is reopened. Private mode deliberately
-    // skips persistent page-content caching.
+    // Start building the PDF page cache after import, without extending the
+    // import dialog's wait time. Page 0 is prepared first; the background pass
+    // then fills the rest under the configured cache limit. Private mode
+    // deliberately skips persistent page-content caching.
     if book.format == BookFormat::Pdf && !state.is_private() {
         if let (Some(book_hash), Ok(file_path), Ok(cache)) = (
             book.file_hash.clone(),
@@ -3334,12 +3332,10 @@ impl Drop for TextIndexBuildGuard {
     }
 }
 
-/// First-open warm pass for PDF books. Mirrors `prepare_comic`:
-/// asserts the format, requires `book.file_hash`, renders the first
-/// ten pages into the shared `page-cache/` namespace, and kicks off
-/// a background eviction afterwards. Returns the freshly-written
-/// manifest so the frontend can reuse `page_count` instead of calling
-/// `get_pdf_page_count` separately.
+/// Prepare the PDF page-cache manifest and schedule background page warming.
+/// Uses the saved resume page as the first priority, then fills remaining pages
+/// under the global cache limit. The returned manifest supplies the page count
+/// to the frontend without a separate PDFium count call.
 #[tauri::command]
 pub async fn prepare_pdf(
     book_id: String,
@@ -3348,10 +3344,10 @@ pub async fn prepare_pdf(
     app: AppHandle,
 ) -> CarrelResult<page_cache::CacheManifest> {
     let _t = state.ipc_metrics.time("prepare_pdf");
-    // The frontend invokes this after the first visible page has loaded.
-    // Establish only the manifest here; the saved resume page is prioritized
-    // in the background task below. Re-rendering page 0 here wastes a full
-    // PDFium pass when the reader resumed in the middle of the document.
+    // The frontend invokes this before mounting PageViewer. Establish only the
+    // manifest here; the saved resume page is prioritized in the background
+    // task below. Re-rendering page 0 here wastes a full PDFium pass when the
+    // reader resumed in the middle of the document.
     let resume_page = start_page.unwrap_or(0);
     const PDF_PREWARM_PAGES: u32 = 0;
 
@@ -3419,9 +3415,9 @@ pub async fn prepare_pdf(
         prep_start.elapsed()
     );
 
-    // No page is synchronously reserved here. The initial visible page was
-    // already rendered before this command began; the remaining pages are
-    // populated by the background pass without blocking the reader.
+    // No page is rendered synchronously in this command. The resume page and
+    // remaining pages are populated by the background pass; the first
+    // foreground page request can populate its own cache entry as well.
 
     // Background (F-4-5): render the remaining pages into the disk cache so
     // later go-to-page / thumbnail scrubbing is instant, emitting progress,
@@ -3471,9 +3467,8 @@ pub async fn prepare_pdf(
                     std::thread::sleep(std::time::Duration::from_millis(50));
                 }
             };
-            // A legacy book may not have had its resume page cached yet.
-            // Populate that exact page before the sequential background pass,
-            // so the next open can display the saved position from disk.
+            // Populate the exact saved page before the sequential background
+            // pass, so a later reopen can display the saved position from disk.
             if !bg_private.load(Ordering::SeqCst) {
                 // Give the saved resume page priority over any other background
                 // PDF fill task (for example, one started at import time).
