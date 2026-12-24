@@ -2880,6 +2880,7 @@ export default function ReaderPane({
                   loaded={comicProgress.loaded}
                   total={comicProgress.total}
                   labelKey={isPdf ? "reader.cachingPagesProgress" : undefined}
+                  compact={isPdf}
                   onDismiss={() => dispatchComicProgress({ type: "dismiss" })}
                 />
               )}
