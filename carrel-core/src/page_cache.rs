@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::io::Read;
-use std::sync::OnceLock;
+use std::sync::{LazyLock, Mutex, OnceLock};
 use zip::ZipArchive;
 
 use crate::error::{CarrelError, CarrelResult};
@@ -33,6 +33,11 @@ const MAX_AGE_DAYS: u64 = 30;
 /// Top-level key prefix under which every page-cache artifact lives.
 /// `{CACHE_PREFIX}{book_hash}/manifest.json` + `{CACHE_PREFIX}{book_hash}/{NNN}.{ext}`.
 const CACHE_PREFIX: &str = "page-cache/";
+
+// Only one background PDF fill pass may run at a time. Import-time warming
+// and reader-open warming can target the same book concurrently; serializing
+// passes lets the next pass inspect the cache after the current one completes.
+static PDF_PRERENDER_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
 
 // ---------------------------------------------------------------------------
 // Types
@@ -1207,6 +1212,11 @@ where
     A: Fn() -> bool,
     T: Fn(),
 {
+    // Foreground page reads do not take this lock and retain their priority.
+    let _prerender_guard = PDF_PRERENDER_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
     let page_count = match read_manifest(storage, book_hash) {
         Some(m) if m.format == BookFormat::Pdf => m.page_count,
         // No PDF manifest — the prewarm must create it first. No-op.
