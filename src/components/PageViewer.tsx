@@ -476,22 +476,23 @@ export default function PageViewer({
     [loadPage, evictUrl]
   );
 
-  // Preload variant used only for warming neighbor pages: it asks the backend
-  // for the page ONLY if it's already cached (cachedOnly), so preloading never
-  // triggers a cold render that would contend with the foreground page over a
-  // network-mounted library. A not-cached page resolves to null and is skipped.
-  // Registered in `preloadInflightRef` (not `inflightRef`) so a foreground load
-  // for the same page can coalesce with it, retrying for real only if it
-  // resolves null.
-  const preloadPageIfCached = useCallback(
+  // Pre-render neighboring pages during idle time, not merely probe the disk
+  // cache. A cached-only probe cannot help when the backend's background warm
+  // pass has not reached the next page yet; in that case every turn still
+  // blocks on a foreground PDFium render. This idle preloader renders the
+  // nearest pages ahead of time and stores their blob URLs in the same bounded
+  // cache used by foreground navigation. Foreground requests coalesce with an
+  // in-flight preload through preloadInflightRef.
+  const preloadPage = useCallback(
     async (index: number, width: number): Promise<void> => {
       const key = `${index}:${width}`;
       if (pageCacheRef.current.has(key)) return; // already warm
       if (inflightRef.current.has(key)) return; // a foreground load is already fetching it
       if (preloadInflightRef.current.has(key)) return; // another preload is already trying
       const myGen = generationRef.current;
-      const promise = loadPage(index, width, true).then((url) => {
-        if (url === null) return null; // not on disk — leave it to on-demand load
+      const promise = loadPage(index, width).then((url) => {
+        // Foreground loads never return null; keep the guard for type safety.
+        if (url === null) return null;
         // Stale (book changed / unmounted) or raced into the cache meanwhile:
         // revoke rather than leak or cross-contaminate the next book.
         if (myGen !== generationRef.current || pageCacheRef.current.has(key)) {
@@ -557,10 +558,11 @@ export default function PageViewer({
     let cancelled = false;
     let rafId: number | undefined;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
-    // A same-page width-only reload (zoom settle) keeps the current
-    // CSS-transformed bitmap visible instead of flashing the spinner over it;
-    // the sharper render swaps in when it resolves. Genuine page changes, the
-    // cold/mount load, and retries still flip loading true.
+    // Keep the currently displayed page visible while the next page is being
+    // fetched. The spinner is only useful on the initial load (or when there is
+    // no bitmap to show); covering the reader on every page turn makes normal
+    // reading feel like a sequence of blocking page loads. The new bitmap
+    // replaces the old one as soon as it is ready.
     const samePageReload =
       prevLoadKeyRef.current.book === bookId &&
       prevLoadKeyRef.current.left === spread.left &&
@@ -572,7 +574,8 @@ export default function PageViewer({
       right: spread.right,
       retry: retryCount,
     };
-    if (!samePageReload) setLoading(true);
+    const hasVisibleBitmap = leftImageData !== null;
+    if (!samePageReload && !hasVisibleBitmap) setLoading(true);
     setError(null);
     // NOTE: we deliberately do NOT clear leftDisplayedId/rightDisplayedId here.
     // The `imageLayerActive` identity predicate already deactivates the text
@@ -672,7 +675,7 @@ export default function PageViewer({
       clearTimeout(slowTimerId);
       if (rafId !== undefined) cancelAnimationFrame(rafId);
     };
-  }, [spread.left, spread.right, loadPageCached, renderWidth, retryCount]);
+  }, [spread.left, spread.right, loadPageCached, renderWidth, retryCount, leftImageData]);
 
   // Preload neighbor pages once the reader settles on the current one.
   //
@@ -705,7 +708,7 @@ export default function PageViewer({
             const idx = targets[next++];
             preloadActiveRef.current++;
             dbg(`preload page=${idx}`);
-            preloadPageIfCached(idx, renderWidth)
+            preloadPage(idx, renderWidth)
               .catch(() => {}) // preloads are best-effort
               .finally(() => {
                 preloadActiveRef.current--;
@@ -724,7 +727,7 @@ export default function PageViewer({
       clearTimeout(debounceId);
       cancelIdle();
     };
-  }, [loading, spread.left, spread.right, dualPage, totalPages, preloadPageIfCached, renderWidth]);
+  }, [loading, spread.left, spread.right, dualPage, totalPages, preloadPage, renderWidth]);
 
   const goTo = useCallback(
     (index: number) => {
