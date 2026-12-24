@@ -515,8 +515,8 @@ export default function ReaderPane({
         // Page count is only meaningful for fixed-layout (PDF) and image
         // (CBZ/CBR) formats. HTML-reflowable books (EPUB + MOBI) use scroll
         // progress instead, so skip the fetch and leave pageCount at 0.
-        // PDF's page count comes from prepare_pdf below, which is deferred
-        // until the resume page is known (so it can reserve the right page).
+        // PDF page count comes from the book record when available; cache
+        // preparation runs only after the resume page has been resolved.
         let resolvedPageCount = 0;
         if (bookInfo.format === "cbz" || bookInfo.format === "cbr") {
           const count = await invoke<number>("get_comic_page_count", { bookId });
@@ -805,8 +805,8 @@ export default function ReaderPane({
   }, [bookId, isComic]);
 
   // ---- Listen for background PDF prerender progress (F-4-5) ----
-  // Reuses the shared comic-progress reducer/bar (approach b): `prepare_pdf`
-  // (invoked in the init effect) kicks off a background pass that emits
+  // Reuses the shared comic-progress reducer/bar (approach b): the
+  // onInitialPageLoaded callback's second `prepare_pdf` call kicks off a background pass that emits
   // throttled `pdf-prerender-progress` events, then a guaranteed terminal
   // event at pass end. That terminal event carries only {loaded,total} — no
   // "done" flag — and on honest PARTIAL coverage settles below 100% (the size
