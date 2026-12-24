@@ -189,8 +189,22 @@ async fn do_fetch(
     if url == "panic://boom" {
         panic!("test-only update-check worker panic");
     }
-    let release = fetch_latest(client, url, timeout, current).await?;
-    map_release(&release, current)
+    match fetch_latest(client, url, timeout, current).await? {
+        Some(release) => map_release(&release, current),
+        None => {
+            // A repository without a published GitHub Release returns 404
+            // from /releases/latest. That is a normal "no update published"
+            // state, not an application error.
+            Ok(UpdateCheck {
+                update_available: false,
+                current_version: current.to_string(),
+                latest_version: current.to_string(),
+                release_url: CHANGELOG_URL.to_string(),
+                changelog_url: CHANGELOG_URL.to_string(),
+                release_notes: String::new(),
+            })
+        }
+    }
 }
 
 /// Map a reqwest transport/decode error to a stable IPC error code.
@@ -209,7 +223,7 @@ async fn fetch_latest(
     releases_url: &str,
     timeout: Duration,
     current: &Version,
-) -> Result<GitHubRelease, String> {
+) -> Result<Option<GitHubRelease>, String> {
     let user_agent = format!("Leitor/{current} (+https://github.com/Leinimer/Leitor)");
     let resp = client
         .get(releases_url)
@@ -228,6 +242,10 @@ async fn fetch_latest(
     let status = resp.status();
     if !status.is_success() {
         let code = status.as_u16();
+        if code == 404 {
+            tracing::debug!("update check: repository has no published GitHub release yet");
+            return Ok(None);
+        }
         let remaining_zero = resp
             .headers()
             .get("x-ratelimit-remaining")
@@ -243,7 +261,7 @@ async fn fetch_latest(
         return Err("http_error".to_string());
     }
 
-    resp.json::<GitHubRelease>().await.map_err(|e| {
+    resp.json::<GitHubRelease>().await.map(Some).map_err(|e| {
         let code = classify_reqwest_err(&e);
         tracing::warn!(error = %e, code, "update check: failed reading response body");
         code.to_string()
@@ -431,6 +449,27 @@ mod tests {
         .unwrap();
         assert!(out.update_available);
         assert_eq!(out.latest_version, "2.8.0");
+    }
+
+    #[tokio::test]
+    async fn missing_latest_release_is_a_normal_no_update_state() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .respond_with(ResponseTemplate::new(404))
+            .mount(&server)
+            .await;
+
+        let out = check(
+            &state_for(server.uri()),
+            &Version::parse("3.3.2").unwrap(),
+        )
+        .await
+        .unwrap();
+
+        assert!(!out.update_available);
+        assert_eq!(out.current_version, "3.3.2");
+        assert_eq!(out.latest_version, "3.3.2");
+        assert_eq!(out.release_url, CHANGELOG_URL);
     }
 
     #[tokio::test]
