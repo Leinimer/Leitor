@@ -35,33 +35,13 @@ const ZOOM_SETTLE_MS = 200;
 // quantization (see pageRenderWidth) keeps a window resize from churning
 // these keys and blowing the window on every drag.
 const BLOB_CACHE_MAX = 24;
-// Preload window: pages on each side of the visible one warmed once the reader
-// settles. Radius 2 covers a forward turn plus the one after it.
-const PRELOAD_RADIUS = 2;
-// Never render more than this many preloads at once — a network-mounted
-// library (NAS) can't absorb a burst of parallel page renders without the
-// foreground turn getting starved.
-const MAX_PRELOAD_INFLIGHT = 2;
-// Debounce before a settled page triggers preloading. Short enough to be
-// invisible between reading-paced turns, long enough to coalesce a fast flip
-// burst so mid-burst pages are never preloaded.
-const PRELOAD_DEBOUNCE_MS = 250;
-// Upper bound on how long the browser may defer the idle callback.
-const PRELOAD_IDLE_TIMEOUT_MS = 600;
-
-/**
- * Schedule `cb` to run when the browser is idle, falling back to a microtask
- * timer where requestIdleCallback is unavailable (not verified present in
- * every WebView this ships to). Returns a canceller.
- */
-function scheduleWhenIdle(cb: () => void): () => void {
-  if (typeof requestIdleCallback === "function") {
-    const id = requestIdleCallback(cb, { timeout: PRELOAD_IDLE_TIMEOUT_MS });
-    return () => cancelIdleCallback(id);
-  }
-  const id = setTimeout(cb, 0);
-  return () => clearTimeout(id);
-}
+// Warm pages ahead of the reader immediately after each page request.
+// PDFium serializes its native rendering internally, so one speculative render
+// at a time gives the next page priority without building a queue of competing
+// PDFium sessions. Four pages ahead covers normal reading pauses.
+const PDF_PRELOAD_RADIUS = 4;
+const COMIC_PRELOAD_RADIUS = 2;
+const MAX_PRELOAD_INFLIGHT = 1;
 
 // Enable with: localStorage.setItem("carrel-debug-pages", "1")
 // Disable with: localStorage.removeItem("carrel-debug-pages")
@@ -671,57 +651,51 @@ export default function PageViewer({
     };
   }, [spread.left, spread.right, loadPageCached, renderWidth, retryCount]);
 
-  // Preload neighbor pages once the reader settles on the current one.
-  //
-  // Idle-triggered so it never competes with the foreground turn: a short
-  // debounce coalesces a fast flip burst (mid-burst pages are never preloaded),
-  // then requestIdleCallback waits for the browser to be free before rendering
-  // begins. Targets are ordered forward-first (see computePreloadTargets) and
-  // pulled with a concurrency cap so a network-mounted library can't be flooded
-  // with parallel renders that starve the page the user is waiting on.
+  // Start warming adjacent pages immediately when the visible target changes.
+  // The previous implementation waited for loading=false, a 250ms debounce
+  // and requestIdleCallback. On PDFs that meant the next page often began
+  // rendering only after the user had already requested it. PDFium has a
+  // process-wide render lock, so keep one speculative request in flight and
+  // put forward pages first. A foreground turn adopts the same in-flight
+  // promise through preloadInflightRef instead of starting a duplicate render.
   useEffect(() => {
-    if (loading) return;
-    let cancelIdle = () => {};
     let cancelled = false;
+    const targets = computePreloadTargets({
+      visibleLeft: spread.left,
+      visibleRight: dualPage ? spread.right : null,
+      totalPages,
+      radius: isPdf ? PDF_PRELOAD_RADIUS : COMIC_PRELOAD_RADIUS,
+    });
+    let next = 0;
 
-    const debounceId = setTimeout(() => {
-      cancelIdle = scheduleWhenIdle(() => {
-        const targets = computePreloadTargets({
-          visibleLeft: spread.left,
-          visibleRight: dualPage ? spread.right : null,
-          totalPages,
-          radius: PRELOAD_RADIUS,
-        });
-        let next = 0;
-        const pump = () => {
-          while (
-            !cancelled &&
-            preloadActiveRef.current < MAX_PRELOAD_INFLIGHT &&
-            next < targets.length
-          ) {
-            const idx = targets[next++];
-            preloadActiveRef.current++;
-            dbg(`preload page=${idx}`);
-            preloadPage(idx, renderWidth)
-              .catch(() => {}) // preloads are best-effort
-              .finally(() => {
-                preloadActiveRef.current--;
-                // Resume whichever effect run is current now, not this one.
-                preloadPumpRef.current();
-              });
+    const pump = () => {
+      if (cancelled || preloadActiveRef.current >= MAX_PRELOAD_INFLIGHT || next >= targets.length) {
+        return;
+      }
+
+      const idx = targets[next++];
+      preloadActiveRef.current++;
+      dbg(`preload page=${idx}`);
+      preloadPage(idx, renderWidth)
+        .catch(() => {}) // preloads are best-effort
+        .finally(() => {
+          preloadActiveRef.current--;
+          if (!cancelled) {
+            pump();
+          } else {
+            // Resume the newest page-window queue, never a superseded one.
+            preloadPumpRef.current();
           }
-        };
-        preloadPumpRef.current = pump;
-        pump();
-      });
-    }, PRELOAD_DEBOUNCE_MS);
+        });
+    };
+
+    preloadPumpRef.current = pump;
+    pump();
 
     return () => {
       cancelled = true;
-      clearTimeout(debounceId);
-      cancelIdle();
     };
-  }, [loading, spread.left, spread.right, dualPage, totalPages, preloadPage, renderWidth]);
+  }, [spread.left, spread.right, dualPage, totalPages, preloadPage, renderWidth, isPdf]);
 
   const goTo = useCallback(
     (index: number) => {
