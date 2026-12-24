@@ -584,24 +584,11 @@ export default function PageViewer({
     const hasVisibleBitmap = leftImageDataRef.current !== null;
     if (!samePageReload && (!hasVisibleBitmap || !sameBook)) setLoading(true);
     setError(null);
-    // NOTE: we deliberately do NOT clear leftDisplayedId/rightDisplayedId here.
-    // The `imageLayerActive` identity predicate already deactivates the text
-    // layer whenever the displayed bitmap's identity doesn't match the target
-    // page/book, so an explicit reset is redundant — and harmful: navigating
-    // A -> uncached B -> back to A resolves A from the URL cache to the SAME
-    // src, which fires no new <img> load event, so a reset would strand
-    // displayedId at null and leave A's text layer permanently inert. Keeping
-    // the last-loaded identity means the still-visible A bitmap stays
-    // selectable.
-    //
-    // Known limitation (accepted): because a reused <img> element's load
-    // handler reads the current identity, an already-decoded page's queued
-    // load event could, in a sub-frame window during very rapid multi-page
-    // navigation, record the newer page's identity over a not-yet-repainted
-    // bitmap. Mis-attribution would require the user to also complete a text
-    // selection within that same ~millisecond window, so it is left as a
-    // documented edge rather than re-keying the <img> (which would ripple into
-    // the shared measure/ResizeObserver/animation logic).
+    // Keep the last displayed identity while loading. The image elements
+    // are keyed by {bookId, page}, so when a new bitmap arrives the old
+    // element is replaced instead of reusing an <img> whose queued load event
+    // could be attributed to the wrong page. Returning to a cached page also
+    // remounts the correct identity and keeps its PDF text layer selectable.
 
     // Clear stale in-flight entries for pages we no longer need.
     // This prevents abandoned renders from blocking the pdfium queue.
