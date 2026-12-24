@@ -762,7 +762,7 @@ pub async fn check_dir_writable(path: String) -> CarrelResult<bool> {
 
 #[tauri::command]
 #[tracing::instrument(
-    skip(file_path, state, _app),
+    skip(file_path, state, app),
     fields(ext = std::path::Path::new(&file_path).extension().and_then(|e| e.to_str()))
 )]
 pub async fn import_book(
