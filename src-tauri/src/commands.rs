@@ -3340,10 +3340,12 @@ impl Drop for TextIndexBuildGuard {
 pub async fn prepare_pdf(
     book_id: String,
     start_page: Option<u32>,
+    start_background: Option<bool>,
     state: State<'_, AppState>,
     app: AppHandle,
 ) -> CarrelResult<page_cache::CacheManifest> {
     let _t = state.ipc_metrics.time("prepare_pdf");
+    let start_background = start_background.unwrap_or(true);
     // The frontend invokes this before mounting PageViewer. Establish only the
     // manifest here; the saved resume page is prioritized in the background
     // task below. Re-rendering page 0 here wastes a full PDFium pass when the
@@ -3414,6 +3416,14 @@ pub async fn prepare_pdf(
         manifest.page_count,
         prep_start.elapsed()
     );
+
+    // ReaderPane calls once before mounting PageViewer to establish the
+    // manifest, allowing the first visible-page request to populate the disk
+    // cache. The onInitialPageLoaded callback calls again to start the lengthy
+    // background fill only after that foreground request has completed.
+    if !start_background {
+        return Ok(manifest);
+    }
 
     // No page is rendered synchronously in this command. The resume page and
     // remaining pages are populated by the background pass; the first
