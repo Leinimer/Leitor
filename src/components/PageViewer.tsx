@@ -676,7 +676,7 @@ export default function PageViewer({
       clearTimeout(slowTimerId);
       if (rafId !== undefined) cancelAnimationFrame(rafId);
     };
-  }, [spread.left, spread.right, loadPageCached, renderWidth, retryCount, leftImageData]);
+  }, [spread.left, spread.right, loadPageCached, renderWidth, retryCount]);
 
   // Preload neighbor pages once the reader settles on the current one.
   //
@@ -969,8 +969,9 @@ export default function PageViewer({
               bare-image markup unchanged — no text layer, no layout shift. */}
           {leftImageData && (
             isPdf ? (
-              <div className="relative flex-1 min-w-0 h-full flex items-center justify-center">
+              <div key={`${bookId}:${leftImageId?.page ?? spread.left}`} className="relative flex-1 min-w-0 h-full flex items-center justify-center">
                 <img
+                  key={`${bookId}:${leftImageId?.page ?? spread.left}`}
                   ref={leftImgRef}
                   src={leftImageData}
                   alt={`Page ${spread.left + 1} of ${totalPages}`}
@@ -994,6 +995,7 @@ export default function PageViewer({
               </div>
             ) : (
               <img
+                key={`${bookId}:${leftImageId?.page ?? spread.left}`}
                 src={leftImageData}
                 alt={`Page ${spread.left + 1} of ${totalPages}`}
                 className="max-h-full max-w-full object-contain rounded-sm shadow-[0_4px_24px_-4px_rgba(44,34,24,0.18)]"
@@ -1007,8 +1009,9 @@ export default function PageViewer({
           )}
           {rightImageData && spread.right !== null && (
             isPdf ? (
-              <div className="relative flex-1 min-w-0 h-full flex items-center justify-center">
+              <div key={`${bookId}:${rightImageId?.page ?? spread.right}`} className="relative flex-1 min-w-0 h-full flex items-center justify-center">
                 <img
+                  key={`${bookId}:${rightImageId?.page ?? spread.right}`}
                   ref={rightImgRef}
                   src={rightImageData}
                   alt={`Page ${(spread.right ?? 0) + 1} of ${totalPages}`}
@@ -1032,6 +1035,7 @@ export default function PageViewer({
               </div>
             ) : (
               <img
+                key={`${bookId}:${rightImageId?.page ?? spread.right}`}
                 src={rightImageData}
                 alt={`Page ${(spread.right ?? 0) + 1} of ${totalPages}`}
                 className="max-h-full object-contain rounded-sm shadow-[0_4px_24px_-4px_rgba(44,34,24,0.18)]"
@@ -1044,16 +1048,19 @@ export default function PageViewer({
             )
           )}
         </div>
-        {/* Overlay: loading spinner or error on top of previous/current page */}
+        {/* Keep the page canvas interactive while the requested bitmap loads.
+            A small corner spinner reports the work without covering the page
+            or replacing the reader with a blocking loading screen. */}
         {loading && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-paper/80">
-            <div className="flex items-center gap-2">
-              <div className="w-5 h-5 border-2 border-accent/30 border-t-accent rounded-full animate-spin" />
-              <span className="text-sm text-ink-muted">{t("reader.loadingPage")}</span>
-            </div>
-            {error && (
-              <span className="text-xs text-ink-muted/70 animate-fade-in">{error}</span>
-            )}
+          <div
+            className="absolute bottom-4 right-4 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-warm-border/70 bg-surface/85 shadow-sm backdrop-blur-sm pointer-events-none"
+            role="status"
+            aria-live="polite"
+            aria-label={t("reader.loadingPage")}
+            title={t("reader.loadingPage")}
+          >
+            <div className="h-4 w-4 border-2 border-accent/25 border-t-accent rounded-full animate-spin" />
+            <span className="sr-only">{t("reader.loadingPage")}</span>
           </div>
         )}
         {!loading && error && (
