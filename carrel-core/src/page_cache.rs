@@ -1278,6 +1278,21 @@ where
             break;
         }
 
+        // The missing-page list is a snapshot from the start of this pass.
+        // A foreground page read or the UI's adjacent-page preloader may have
+        // populated this entry while we were throttled. Re-check immediately
+        // before rendering so the background worker never re-renders a page
+        // that has just become available through another path.
+        let page_name = format!("{idx:03}.jpg");
+        if storage
+            .exists(&page_key(book_hash, &page_name))
+            .unwrap_or(false)
+        {
+            cached += 1;
+            on_progress(cached, page_count);
+            continue;
+        }
+
         // Bound: stop before we cross the whole-cache size cap. A single page
         // may overshoot by at most its own size; `run_eviction` (fired by the
         // caller after this pass) reconciles the multi-book budget.
