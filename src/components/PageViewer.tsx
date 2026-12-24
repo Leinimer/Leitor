@@ -132,6 +132,8 @@ export default function PageViewer({
 
   const [leftImageData, setLeftImageData] = useState<string | null>(null);
   const [rightImageData, setRightImageData] = useState<string | null>(null);
+  const leftImageDataRef = useRef<string | null>(null);
+  leftImageDataRef.current = leftImageData;
   // Identity of the bitmap each <img>'s current src REPRESENTS ({bookId, page}),
   // stored in lockstep with the blob URL (same update in the page-load effect).
   // The <img>'s onLoad records this identity (via a ref, to avoid the
@@ -575,7 +577,7 @@ export default function PageViewer({
       right: spread.right,
       retry: retryCount,
     };
-    const hasVisibleBitmap = leftImageData !== null;
+    const hasVisibleBitmap = leftImageDataRef.current !== null;
     if (!samePageReload && (!hasVisibleBitmap || !sameBook)) setLoading(true);
     setError(null);
     // NOTE: we deliberately do NOT clear leftDisplayedId/rightDisplayedId here.
