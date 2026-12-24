@@ -855,6 +855,35 @@ fn with_smb_hint(base: String, path: &str, err: &std::io::Error) -> String {
     base
 }
 
+/// Converts a filesystem I/O error into a typed [`CarrelError`] while keeping
+/// the human-readable prefix and optional macOS SMB hint intact.
+fn io_err_with_smb_hint(prefix: &str, path: &str, err: std::io::Error) -> CarrelError {
+    let msg = with_smb_hint(format!("{prefix}: {err}"), path, &err);
+    match err.kind() {
+        std::io::ErrorKind::NotFound => CarrelError::not_found(msg),
+        std::io::ErrorKind::PermissionDenied => CarrelError::permission(msg),
+        _ => CarrelError::io(msg),
+    }
+}
+
+/// Wraps a storage copy failure with context while preserving the original
+/// [`CarrelError`] category (e.g. `PermissionDenied`, `NotFound`, `Io`).
+fn wrap_storage_copy_error(err: CarrelError) -> CarrelError {
+    let msg = format!("Failed to copy file to library: {err}");
+    match err {
+        CarrelError::NotFound(_) => CarrelError::not_found(msg),
+        CarrelError::PermissionDenied(_) => CarrelError::permission(msg),
+        CarrelError::InvalidInput(_) => CarrelError::invalid(msg),
+        CarrelError::Io(_) => CarrelError::io(msg),
+        CarrelError::Network(_) => CarrelError::network(msg),
+        CarrelError::RateLimited(_) => CarrelError::RateLimited(msg),
+        CarrelError::Database(_) => CarrelError::database(msg),
+        CarrelError::Serialization(_) => CarrelError::Serialization(msg),
+        CarrelError::LockRequired(_) => CarrelError::lock_required(msg),
+        CarrelError::Internal(_) => CarrelError::internal(msg),
+    }
+}
+
 /// Body of [`import_book`], extracted so background tasks can call it without
 /// going through Tauri's `State`/`invoke` machinery. All resources that the
 /// importer touches are passed in explicitly so the same code runs from the
@@ -872,7 +901,12 @@ pub(crate) fn import_book_inner(
     // avoid extra round trips on slow filesystems (network shares).
     const MAX_IMPORT_SIZE_BYTES: u64 = 1024 * 1024 * 1024;
     let source_metadata = std::fs::metadata(&file_path)
-        .map_err(|e| with_smb_hint(format!("Cannot stat file: {e}"), &file_path, &e))?;
+        .map_err(|e| io_err_with_smb_hint("Cannot stat file", &file_path, e))?;
+    if source_metadata.is_dir() {
+        return Err(CarrelError::invalid(
+            "Selected path is a folder, not a book file",
+        ));
+    }
     if source_metadata.len() > MAX_IMPORT_SIZE_BYTES {
         let size_mb = source_metadata.len() / (1024 * 1024);
         return Err(CarrelError::invalid(format!(
@@ -928,7 +962,7 @@ pub(crate) fn import_book_inner(
         use std::io::Read;
         let mut hasher = Sha256::new();
         let mut file = std::fs::File::open(&file_path)
-            .map_err(|e| with_smb_hint(format!("Cannot open file: {e}"), &file_path, &e))?;
+            .map_err(|e| io_err_with_smb_hint("Cannot open file", &file_path, e))?;
         let mut buf = [0u8; 65536];
         loop {
             let n = file.read(&mut buf)?;
@@ -1028,7 +1062,7 @@ pub(crate) fn import_book_inner(
         let key = book_storage_key(&book_id, &extension);
         storage
             .put_path(&key, std::path::Path::new(&file_path))
-            .map_err(|e| CarrelError::internal(format!("Failed to copy file to library: {e}")))?;
+            .map_err(wrap_storage_copy_error)?;
         let parser_path = storage.local_path(&key)?.to_string_lossy().to_string();
         (key, parser_path, true)
     } else {
@@ -1054,26 +1088,26 @@ pub(crate) fn import_book_inner(
                 if should_copy {
                     let _ = std::fs::remove_file(&final_path);
                 }
-                e.to_string()
+                CarrelError::from(e)
             })?;
             let mut archive = zip::ZipArchive::new(epub_file).map_err(|e| {
                 if should_copy {
                     let _ = std::fs::remove_file(&final_path);
                 }
-                e.to_string()
+                CarrelError::from(e)
             })?;
             epub::validate_archive(&mut archive).map_err(|e| {
                 if should_copy {
                     let _ = std::fs::remove_file(&final_path);
                 }
-                e.to_string()
+                CarrelError::from(e)
             })?;
 
             let metadata = epub::parse_epub_metadata_from_archive(&mut archive).map_err(|e| {
                 if should_copy {
                     let _ = std::fs::remove_file(&final_path);
                 }
-                e.to_string()
+                CarrelError::from(e)
             })?;
 
             let cover_path = match epub::extract_cover_from_archive(&mut archive) {
@@ -1100,7 +1134,10 @@ pub(crate) fn import_book_inner(
                 if should_copy {
                     let _ = std::fs::remove_file(&final_path);
                 }
-                e.to_string()
+                if cover_saved {
+                    let _ = delete_book_covers(&*covers_storage, &book_id);
+                }
+                CarrelError::from(e)
             })?;
 
             let language = if metadata.language.is_empty() {
@@ -1451,7 +1488,7 @@ pub(crate) fn import_book_inner(
         if cover_saved {
             let _ = delete_book_covers(&*covers_storage, &book.id);
         }
-        e.to_string()
+        CarrelError::from(e)
     })?;
 
     // Emit only after the commit — the event must reflect durable state.
@@ -7423,6 +7460,19 @@ static IMPORT_RUNNING: AtomicBool = AtomicBool::new(false);
 static IMPORT_CANCEL: AtomicBool = AtomicBool::new(false);
 
 const IMPORT_WORKER_COUNT: usize = 6;
+/// Upper bound on individual failure entries included in the terminal
+/// `import-progress` event so a huge broken folder cannot bloat IPC payloads.
+/// The total failure count is always reported accurately in `errors`.
+const MAX_REPORTED_IMPORT_FAILURES: usize = 100;
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ImportFailure {
+    filename: String,
+    path: String,
+    kind: String,
+    message: String,
+}
 
 #[derive(Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -7437,6 +7487,18 @@ struct ImportProgressEvent {
     imported: u32,
     duplicates: u32,
     errors: u32,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    failures: Vec<ImportFailure>,
+}
+
+/// RAII guard that releases `IMPORT_RUNNING` when the background import task
+/// finishes — even on an early error return or an unexpected panic.
+struct ImportRunningGuard;
+
+impl Drop for ImportRunningGuard {
+    fn drop(&mut self) {
+        IMPORT_RUNNING.store(false, Ordering::SeqCst);
+    }
 }
 
 #[tauri::command]
@@ -7479,18 +7541,18 @@ pub async fn start_folder_import(
     // is that the folder cannot be traversed at all.
     let root = std::path::Path::new(&folder_path);
     let root_meta = std::fs::metadata(root)
-        .map_err(|e| CarrelError::invalid(format!("Cannot read folder: {e}")))?;
+        .map_err(|e| io_err_with_smb_hint("Cannot read folder", &folder_path, e))?;
     if !root_meta.is_dir() {
         return Err(CarrelError::invalid("Selected path is not a folder"));
     }
     std::fs::canonicalize(root)
-        .map_err(|e| CarrelError::invalid(format!("Cannot resolve folder: {e}")))?;
+        .map_err(|e| io_err_with_smb_hint("Cannot resolve folder", &folder_path, e))?;
     // Drop the iterator immediately — we only care that opening the
     // directory succeeds. The walker will re-open it inside the spawned
     // task and silently skip nested dirs that fail to read, which is the
     // intended behavior for partial-permission trees.
     let _ = std::fs::read_dir(root)
-        .map_err(|e| CarrelError::invalid(format!("Cannot read folder: {e}")))?;
+        .map_err(|e| io_err_with_smb_hint("Cannot read folder", &folder_path, e))?;
 
     let resources = acquire_import_slot(&state)?;
     let app_clone = app.clone();
@@ -7505,6 +7567,7 @@ pub async fn start_folder_import(
                 imported: 0,
                 duplicates: 0,
                 errors: 0,
+                failures: Vec::new(),
             },
         );
         // The walker's own canonicalize/read_dir on the root IS the
@@ -7535,9 +7598,10 @@ pub async fn start_folder_import(
                     imported: 0,
                     duplicates: 0,
                     errors: 0,
+                    failures: Vec::new(),
                 },
             );
-            IMPORT_RUNNING.store(false, Ordering::SeqCst);
+            drop(resources);
             return;
         }
         files.sort();
@@ -7561,9 +7625,10 @@ pub async fn start_folder_import(
                     imported: 0,
                     duplicates: 0,
                     errors: 0,
+                    failures: Vec::new(),
                 },
             );
-            IMPORT_RUNNING.store(false, Ordering::SeqCst);
+            drop(resources);
             return;
         }
         run_import_task(app_clone, files, resources);
@@ -7576,36 +7641,34 @@ struct ImportResources {
     storage: std::sync::Arc<dyn carrel_core::storage::Storage>,
     covers_storage: std::sync::Arc<dyn carrel_core::storage::Storage>,
     import_mode: String,
+    _guard: ImportRunningGuard,
 }
 
 fn acquire_import_slot(state: &State<'_, AppState>) -> CarrelResult<ImportResources> {
     if IMPORT_RUNNING.swap(true, Ordering::SeqCst) {
         return Err(CarrelError::invalid("Import already running"));
     }
+    let guard = ImportRunningGuard;
     IMPORT_CANCEL.store(false, Ordering::SeqCst);
-    // From here on, every error path must release the slot.
-    let result = (|| -> CarrelResult<ImportResources> {
-        let db_pool = state.active_db()?;
-        let storage = state.active_storage()?;
-        let covers_storage = state.covers_storage()?;
-        let import_mode = {
-            let conn = db_pool.get()?;
-            db::get_setting(&conn, "import_mode")
-                .ok()
-                .flatten()
-                .unwrap_or_else(|| "import".to_string())
-        };
-        Ok(ImportResources {
-            db_pool,
-            storage,
-            covers_storage,
-            import_mode,
-        })
-    })();
-    if result.is_err() {
-        IMPORT_RUNNING.store(false, Ordering::SeqCst);
-    }
-    result
+    // From here on, if any `?` exits early, `guard` drops automatically and
+    // releases `IMPORT_RUNNING`.
+    let db_pool = state.active_db()?;
+    let storage = state.active_storage()?;
+    let covers_storage = state.covers_storage()?;
+    let import_mode = {
+        let conn = db_pool.get()?;
+        db::get_setting(&conn, "import_mode")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "import".to_string())
+    };
+    Ok(ImportResources {
+        db_pool,
+        storage,
+        covers_storage,
+        import_mode,
+        _guard: guard,
+    })
 }
 
 fn walk_folder_for_import(
@@ -7640,6 +7703,7 @@ fn walk_folder_for_import(
             imported: 0,
             duplicates: 0,
             errors: 0,
+            failures: Vec::new(),
         },
     );
     let supported = supported_import_extensions();
@@ -7690,12 +7754,14 @@ fn run_import_task(app: AppHandle, paths: Vec<String>, resources: ImportResource
     let duplicates = AtomicU32::new(0);
     let errors = AtomicU32::new(0);
     let completed = AtomicU32::new(0);
+    let failures: Mutex<Vec<ImportFailure>> = Mutex::new(Vec::new());
 
     let ImportResources {
         db_pool,
         storage,
         covers_storage,
         import_mode,
+        _guard,
     } = resources;
 
     if total > 0 {
@@ -7706,6 +7772,7 @@ fn run_import_task(app: AppHandle, paths: Vec<String>, resources: ImportResource
                 let duplicates = &duplicates;
                 let errors = &errors;
                 let completed = &completed;
+                let failures = &failures;
                 let db_pool = db_pool.clone();
                 let storage = storage.clone();
                 let covers_storage = covers_storage.clone();
@@ -7727,15 +7794,23 @@ fn run_import_task(app: AppHandle, paths: Vec<String>, resources: ImportResource
                         .and_then(|s| s.to_str())
                         .unwrap_or(&path)
                         .to_string();
-                    match import_book_inner(
-                        path.clone(),
-                        db_pool.clone(),
-                        storage.clone(),
-                        covers_storage.clone(),
-                        &import_mode,
-                        false,
-                        ImportSource::FolderScan,
-                    ) {
+                    let outcome = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        import_book_inner(
+                            path.clone(),
+                            db_pool.clone(),
+                            storage.clone(),
+                            covers_storage.clone(),
+                            &import_mode,
+                            false,
+                            ImportSource::FolderScan,
+                        )
+                    }))
+                    .unwrap_or_else(|_| {
+                        Err(CarrelError::internal(
+                            "Unexpected error while processing file",
+                        ))
+                    });
+                    match outcome {
                         Ok(ImportOutcome::Imported(_)) => {
                             imported.fetch_add(1, Ordering::SeqCst);
                         }
@@ -7743,8 +7818,19 @@ fn run_import_task(app: AppHandle, paths: Vec<String>, resources: ImportResource
                             duplicates.fetch_add(1, Ordering::SeqCst);
                         }
                         Err(e) => {
-                            log::warn!("import failed for {path}: {e}");
+                            log::warn!("import failed for {path} ({}): {e}", e.kind());
                             errors.fetch_add(1, Ordering::SeqCst);
+                            let mut list = failures
+                                .lock()
+                                .unwrap_or_else(|poisoned| poisoned.into_inner());
+                            if list.len() < MAX_REPORTED_IMPORT_FAILURES {
+                                list.push(ImportFailure {
+                                    filename: filename.clone(),
+                                    path: path.clone(),
+                                    kind: e.kind().to_string(),
+                                    message: e.to_string(),
+                                });
+                            }
                         }
                     }
                     let done = completed.fetch_add(1, Ordering::SeqCst) + 1;
@@ -7758,6 +7844,7 @@ fn run_import_task(app: AppHandle, paths: Vec<String>, resources: ImportResource
                             imported: imported.load(Ordering::SeqCst),
                             duplicates: duplicates.load(Ordering::SeqCst),
                             errors: errors.load(Ordering::SeqCst),
+                            failures: Vec::new(),
                         },
                     );
                 });
@@ -7770,6 +7857,9 @@ fn run_import_task(app: AppHandle, paths: Vec<String>, resources: ImportResource
     } else {
         "done"
     };
+    let recorded_failures = failures
+        .into_inner()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let _ = app.emit(
         "import-progress",
         ImportProgressEvent {
@@ -7780,9 +7870,10 @@ fn run_import_task(app: AppHandle, paths: Vec<String>, resources: ImportResource
             imported: imported.load(Ordering::SeqCst),
             duplicates: duplicates.load(Ordering::SeqCst),
             errors: errors.load(Ordering::SeqCst),
+            failures: recorded_failures,
         },
     );
-    IMPORT_RUNNING.store(false, Ordering::SeqCst);
+    drop(_guard);
 }
 
 #[tauri::command]
@@ -13978,5 +14069,72 @@ mod quote_card_tests {
         assert_eq!(written, bytes);
 
         std::fs::remove_file(&path).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod import_error_reporting_tests {
+    use super::*;
+
+    #[test]
+    fn io_err_with_smb_hint_preserves_not_found_and_permission_denied() {
+        let nf = std::io::Error::new(std::io::ErrorKind::NotFound, "missing");
+        let err = io_err_with_smb_hint("Cannot stat file", "/tmp/x.epub", nf);
+        assert_eq!(err.kind(), "NotFound");
+        assert!(err.to_string().contains("Cannot stat file"));
+
+        let pd = std::io::Error::new(std::io::ErrorKind::PermissionDenied, "denied");
+        let err = io_err_with_smb_hint("Cannot open file", "/tmp/x.epub", pd);
+        assert_eq!(err.kind(), "PermissionDenied");
+        assert!(err.to_string().contains("Cannot open file"));
+    }
+
+    #[test]
+    fn wrap_storage_copy_error_preserves_kind() {
+        let err = wrap_storage_copy_error(CarrelError::permission("disk read-only"));
+        assert_eq!(err.kind(), "PermissionDenied");
+        assert!(err.to_string().contains("Failed to copy file to library"));
+
+        let io = wrap_storage_copy_error(CarrelError::io("no space left"));
+        assert_eq!(io.kind(), "Io");
+        assert!(io.to_string().contains("Failed to copy file to library"));
+    }
+
+    #[test]
+    fn import_progress_event_serializes_failures_when_present_and_omits_when_empty() {
+        let clean = ImportProgressEvent {
+            phase: "done".into(),
+            current: 1,
+            total: 1,
+            filename: String::new(),
+            imported: 1,
+            duplicates: 0,
+            errors: 0,
+            failures: Vec::new(),
+        };
+        let clean_json = serde_json::to_value(&clean).unwrap();
+        assert!(clean_json.get("failures").is_none());
+
+        let failed = ImportProgressEvent {
+            phase: "done".into(),
+            current: 1,
+            total: 1,
+            filename: String::new(),
+            imported: 0,
+            duplicates: 0,
+            errors: 1,
+            failures: vec![ImportFailure {
+                filename: "broken.pdf".into(),
+                path: "C:\\Books\\broken.pdf".into(),
+                kind: "Internal".into(),
+                message: "pdfium library not found".into(),
+            }],
+        };
+        let failed_json = serde_json::to_value(&failed).unwrap();
+        let failures = failed_json["failures"].as_array().unwrap();
+        assert_eq!(failures.len(), 1);
+        assert_eq!(failures[0]["filename"], "broken.pdf");
+        assert_eq!(failures[0]["kind"], "Internal");
+        assert_eq!(failures[0]["message"], "pdfium library not found");
     }
 }

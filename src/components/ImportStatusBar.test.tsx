@@ -233,4 +233,103 @@ describe("ImportStatusBar", () => {
     // Dismiss is still available
     expect(html).toContain("common.close");
   });
+
+  it("renders per-file failure filenames and specific reasons when failures are present", () => {
+    useImportMock.mockReturnValue({
+      running: false,
+      progress: {
+        phase: "done",
+        current: 5,
+        total: 5,
+        filename: "",
+        imported: 0,
+        duplicates: 0,
+        errors: 5,
+        failures: [
+          {
+            filename: "manual.pdf",
+            path: "C:\\Books\\manual.pdf",
+            kind: "Internal",
+            message: "pdfium library not found: missing pdfium.dll",
+          },
+          {
+            filename: "secret.epub",
+            path: "C:\\Books\\secret.epub",
+            kind: "PermissionDenied",
+            message: "Cannot open file: Access is denied. (os error 5)",
+          },
+          {
+            filename: "notes.docx",
+            path: "C:\\Books\\notes.docx",
+            kind: "InvalidInput",
+            message: "unsupported file format: .docx",
+          },
+          {
+            filename: "kindle.mobi",
+            path: "C:\\Books\\kindle.mobi",
+            kind: "InvalidInput",
+            message: "MOBI/AZW/AZW3 support is not enabled in this build",
+          },
+          {
+            filename: "sqlite.epub",
+            path: "C:\\Books\\sqlite.epub",
+            kind: "Database",
+            message: "database is locked",
+          },
+        ],
+      },
+      lastCompletedAt: 12345,
+      startFolder: vi.fn(),
+      startFiles: vi.fn(),
+      cancel: vi.fn(),
+      retry: vi.fn(),
+      canRetry: true,
+      dismiss: vi.fn(),
+    });
+    const html = renderToString(<ImportStatusBar />);
+    expect(html).toContain("manual.pdf");
+    expect(html).toContain("errors.pdfium");
+    expect(html).toContain("secret.epub");
+    expect(html).toContain("errors.permissionDenied");
+    expect(html).toContain("notes.docx");
+    expect(html).toContain("errors.invalidFormat");
+    expect(html).toContain("kindle.mobi");
+    expect(html).toContain("errors.mobiNotEnabled");
+    expect(html).toContain("sqlite.epub");
+    expect(html).toContain("errors.database");
+  });
+
+  it("shows overflow count when total errors exceed reported failures", () => {
+    useImportMock.mockReturnValue({
+      running: false,
+      progress: {
+        phase: "done",
+        current: 105,
+        total: 105,
+        filename: "",
+        imported: 0,
+        duplicates: 0,
+        errors: 105,
+        failures: [
+          {
+            filename: "book1.pdf",
+            path: "/books/book1.pdf",
+            kind: "InvalidInput",
+            message: "failed to open PDF: damaged",
+          },
+        ],
+      },
+      lastCompletedAt: 12345,
+      startFolder: vi.fn(),
+      startFiles: vi.fn(),
+      cancel: vi.fn(),
+      retry: vi.fn(),
+      canRetry: true,
+      dismiss: vi.fn(),
+    });
+    const html = renderToString(<ImportStatusBar />);
+    expect(html).toContain("book1.pdf");
+    expect(html).toContain("errors.corrupt");
+    expect(html).toContain("library.importFailureMore:{&quot;count&quot;:104}");
+  });
 });

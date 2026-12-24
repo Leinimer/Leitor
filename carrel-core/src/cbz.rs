@@ -39,8 +39,13 @@ fn collect_image_names(archive: &mut ZipArchive<std::fs::File>) -> Vec<String> {
 }
 
 fn open_archive(path: &str) -> CarrelResult<ZipArchive<std::fs::File>> {
-    let file =
-        std::fs::File::open(path).map_err(|e| CarrelError::io(format!("Cannot open file: {e}")))?;
+    let file = std::fs::File::open(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => CarrelError::not_found(format!("Cannot open file: {e}")),
+        std::io::ErrorKind::PermissionDenied => {
+            CarrelError::permission(format!("Cannot open file: {e}"))
+        }
+        _ => CarrelError::io(format!("Cannot open file: {e}")),
+    })?;
     let mut archive = ZipArchive::new(file)
         .map_err(|e| CarrelError::invalid(format!("Not a valid ZIP/CBZ archive: {e}")))?;
     crate::epub::validate_archive(&mut archive)?;

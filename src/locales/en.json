@@ -76,6 +76,7 @@
     "importBackgroundDone": "Import finished — {{imported}} added, {{duplicates}} skipped, {{errors}} failed",
     "importBackgroundCancelled": "Import cancelled — {{imported}} added, {{duplicates}} skipped, {{errors}} failed",
     "importBackgroundError": "Import failed — {{error}}",
+    "importFailureMore": "+{{count}} more failed",
     "retryImport": "Retry",
     "importCancelling": "Cancelling…",
     "collectionEmpty": "This collection is empty",
@@ -143,6 +144,9 @@
     "pages": "Pages",
     "goToPage": "Go to page",
     "loadingPages": "Loading pages\u2026",
+    "preparingPages": "Preparing pages\u2026",
+    "noPagesFound": "This book contains no readable pages.",
+    "pagesUnavailable": "Pages could not be loaded for this book.",
     "loadingPage": "Loading page\u2026",
     "failedToLoadPage": "Failed to load page: {{error}}",
     "imageDecodeError": "the image could not be displayed",
@@ -954,6 +958,10 @@
     "currentPasswordRequired": "Enter the current password to make this change.",
     "profileNotLocked": "This profile has no lock to remove.",
     "opdsAuthRequired": "This catalog requires sign-in.",
+    "mobiNotEnabled": "MOBI/AZW/AZW3 support is not enabled in this build.",
+    "storageWriteFailed": "Could not save the file to your library folder. Check disk space and folder permissions.",
+    "emptyArchive": "This archive contains no supported images.",
+    "selectedPathIsFolder": "The selected path is a folder, not a book file.",
     "generic": "Something went wrong. Please try again."
   },
 

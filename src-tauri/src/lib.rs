@@ -86,27 +86,31 @@ pub fn run() {
             #[cfg(target_os = "windows")]
             let pdfium_lib_name = "pdfium.dll";
 
-            let pdfium_path = app.path().resource_dir().ok().and_then(|d| {
-                // Bundled resources preserve their relative path from tauri.conf.json
-                let nested = d.join("resources").join(pdfium_lib_name);
-                if nested.exists() {
-                    return Some(nested);
+            let pdfium_path = {
+                let mut candidates: Vec<std::path::PathBuf> = Vec::new();
+                if let Ok(d) = app.path().resource_dir() {
+                    // Bundled resources preserve their relative path from tauri.conf.json
+                    candidates.push(d.join("resources").join(pdfium_lib_name));
+                    // Fallback: flat layout (e.g. custom bundling)
+                    candidates.push(d.join(pdfium_lib_name));
                 }
-                // Fallback: flat layout (e.g. custom bundling)
-                let flat = d.join(pdfium_lib_name);
-                if flat.exists() {
-                    return Some(flat);
+                // Portable / Windows fallback: library placed alongside the executable.
+                if let Some(exe_dir) = std::env::current_exe()
+                    .ok()
+                    .and_then(|p| p.parent().map(|dir| dir.to_path_buf()))
+                {
+                    candidates.push(exe_dir.join(pdfium_lib_name));
+                    candidates.push(exe_dir.join("resources").join(pdfium_lib_name));
                 }
                 // Dev mode fallback: resource_dir() points to target/debug/ where
                 // pdfium isn't copied, so check the source resources/ directory.
-                let dev_path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-                    .join("resources")
-                    .join(pdfium_lib_name);
-                if dev_path.exists() {
-                    return Some(dev_path);
-                }
-                None
-            });
+                candidates.push(
+                    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                        .join("resources")
+                        .join(pdfium_lib_name),
+                );
+                candidates.into_iter().find(|p| p.exists())
+            };
 
             pdf::set_pdfium_library_path(pdfium_path);
 

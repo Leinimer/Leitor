@@ -8,7 +8,7 @@ export default function ImportStatusBar() {
 
   if (!progress) return null;
 
-  const { phase, current, total, filename, imported, duplicates, errors } = progress;
+  const { phase, current, total, filename, imported, duplicates, errors, failures = [] } = progress;
 
   let primary: string;
   if (phase === "scanning") {
@@ -41,14 +41,17 @@ export default function ImportStatusBar() {
     phase !== "done" &&
     phase !== "empty" &&
     phase !== "error";
-  // A finished batch that had failures persists (see ImportContext) so the user
-  // can read the breakdown — give it a dismiss control and surface the failed
-  // count in its own red line rather than burying it in the summary string.
-  const doneWithErrors = phase === "done" && errors > 0;
+  // A finished (or cancelled) batch that had failures persists (see
+  // ImportContext) so the user can read the breakdown — give it a dismiss
+  // control and surface both the failed count and each failed file's reason.
+  const finishedWithErrors =
+    (phase === "done" || phase === "cancelled") && errors > 0;
+  const showFailureList = finishedWithErrors && failures.length > 0;
+  const remainingFailures = Math.max(0, errors - failures.length);
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-50 w-80 max-w-[calc(100vw-2rem)] rounded-lg border border-warm-border bg-surface shadow-lg overflow-hidden"
+      className={`fixed bottom-4 right-4 z-50 ${showFailureList ? "w-96" : "w-80"} max-w-[calc(100vw-2rem)] rounded-lg border border-warm-border bg-surface shadow-lg overflow-hidden`}
       role="status"
       aria-live="polite"
     >
@@ -70,7 +73,7 @@ export default function ImportStatusBar() {
               {t("library.importingFile", { filename })}
             </div>
           )}
-          {(phase === "importing" || phase === "scanning" || doneWithErrors) &&
+          {(phase === "importing" || phase === "scanning" || finishedWithErrors) &&
             (imported > 0 || duplicates > 0 || errors > 0) && (
               <div className="text-xs text-ink-muted mt-0.5">
                 {imported > 0 && (
@@ -99,7 +102,7 @@ export default function ImportStatusBar() {
             {t("common.cancel")}
           </button>
         )}
-        {doneWithErrors && (
+        {finishedWithErrors && (
           <button
             onClick={dismiss}
             className="shrink-0 text-xs px-2 py-1 rounded border border-warm-border text-ink-muted hover:text-ink hover:bg-warm-subtle"
@@ -130,6 +133,40 @@ export default function ImportStatusBar() {
           </div>
         )}
       </div>
+      {showFailureList && (
+        <ul
+          className="max-h-40 overflow-y-auto border-t border-warm-border/70 px-3 py-2 space-y-1.5 bg-warm-subtle/30"
+          aria-label={t("library.failed", { count: errors })}
+        >
+          {failures.map((failure, index) => {
+            const reason =
+              friendlyError({ kind: failure.kind, message: failure.message }, t) ||
+              failure.message ||
+              t("errors.generic");
+            return (
+              <li
+                key={`${failure.path || failure.filename}-${index}`}
+                className="text-xs leading-snug"
+              >
+                <div
+                  className="font-medium text-ink truncate"
+                  title={failure.path || failure.filename}
+                >
+                  {failure.filename}
+                </div>
+                <div className="text-red-600 dark:text-red-400 break-words">
+                  {reason}
+                </div>
+              </li>
+            );
+          })}
+          {remainingFailures > 0 && (
+            <li className="text-[11px] text-ink-muted">
+              {t("library.importFailureMore", { count: remainingFailures })}
+            </li>
+          )}
+        </ul>
+      )}
     </div>
   );
 }

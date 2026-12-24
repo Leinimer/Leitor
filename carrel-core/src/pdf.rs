@@ -100,10 +100,13 @@ fn bind_pdfium() -> CarrelResult<PdfiumSession> {
             })?
         }
         None => Pdfium::bind_to_system_library().map_err(|e| {
-            CarrelError::internal(format!(
-                "pdfium library not found: {e}. Install the pdfium shared library and ensure it \
-                 is on your library path (e.g. DYLD_LIBRARY_PATH on macOS)."
-            ))
+            #[cfg(target_os = "windows")]
+            let hint = "Place pdfium.dll in src-tauri/resources/ (or next to the application executable).";
+            #[cfg(target_os = "macos")]
+            let hint = "Place libpdfium.dylib in src-tauri/resources/ or ensure it is on DYLD_LIBRARY_PATH.";
+            #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
+            let hint = "Place libpdfium.so in src-tauri/resources/ or ensure it is on LD_LIBRARY_PATH.";
+            CarrelError::internal(format!("pdfium library not found: {e}. {hint}"))
         })?,
     };
     Ok(PdfiumSession {

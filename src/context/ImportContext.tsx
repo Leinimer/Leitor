@@ -20,6 +20,13 @@ export type ImportPhase =
   | "empty"
   | "error";
 
+export interface ImportFailure {
+  filename: string;
+  path: string;
+  kind: string;
+  message: string;
+}
+
 export interface ImportProgress {
   phase: ImportPhase;
   current: number;
@@ -28,6 +35,7 @@ export interface ImportProgress {
   imported: number;
   duplicates: number;
   errors: number;
+  failures?: ImportFailure[];
 }
 
 interface ImportContextValue {
@@ -58,6 +66,7 @@ const IDLE: ImportProgress = {
   imported: 0,
   duplicates: 0,
   errors: 0,
+  failures: [],
 };
 
 const ImportContext = createContext<ImportContextValue | null>(null);
@@ -70,6 +79,7 @@ interface BackendImportProgress {
   imported: number;
   duplicates: number;
   errors: number;
+  failures?: ImportFailure[];
 }
 
 function normalizePhase(phase: string): ImportPhase {
@@ -108,6 +118,7 @@ export function ImportProvider({ children }: { children: ReactNode }) {
         imported: event.payload.imported,
         duplicates: event.payload.duplicates,
         errors: event.payload.errors,
+        failures: Array.isArray(event.payload.failures) ? event.payload.failures : [],
       };
       setProgress(next);
       if (
@@ -126,11 +137,12 @@ export function ImportProvider({ children }: { children: ReactNode }) {
         // Keep the final phase visible briefly so the user sees the totals,
         // then clear the bar. Two cases persist instead of auto-clearing: the
         // `error` phase (a failed import needs a friendly message + retry, not
-        // a 4s flash) and a `done` batch that had failures (errors > 0) — a
-        // partial-failure summary stays until the user dismisses it so the
-        // failed count isn't a 4s flash either. They stay until retried or
-        // dismissed.
-        const persist = phase === "error" || (phase === "done" && next.errors > 0);
+        // a 4s flash) and a `done`/`cancelled` batch that had failures
+        // (errors > 0) — a partial-failure summary stays until the user
+        // dismisses it so the failure breakdown isn't a 4s flash either.
+        const persist =
+          phase === "error" ||
+          ((phase === "done" || phase === "cancelled") && next.errors > 0);
         if (clearTimerRef.current !== null) {
           window.clearTimeout(clearTimerRef.current);
           clearTimerRef.current = null;

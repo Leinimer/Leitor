@@ -76,6 +76,7 @@
     "importBackgroundDone": "Import termin\u00e9 \u2014 {{imported}} ajout\u00e9(s), {{duplicates}} ignor\u00e9(s), {{errors}} \u00e9chec(s)",
     "importBackgroundCancelled": "Import annul\u00e9 \u2014 {{imported}} ajout\u00e9(s), {{duplicates}} ignor\u00e9(s), {{errors}} \u00e9chec(s)",
     "importBackgroundError": "\u00c9chec de l'import \u2014 {{error}}",
+    "importFailureMore": "+{{count}} autre(s) \u00e9chec(s)",
     "retryImport": "R\u00e9essayer",
     "importCancelling": "Annulation\u2026",
     "collectionEmpty": "Cette collection est vide",
@@ -143,6 +144,9 @@
     "pages": "Pages",
     "goToPage": "Aller \u00e0 la page",
     "loadingPages": "Chargement des pages\u2026",
+    "preparingPages": "Pr\u00e9paration des pages\u2026",
+    "noPagesFound": "Ce livre ne contient aucune page lisible.",
+    "pagesUnavailable": "Impossible de charger les pages de ce livre.",
     "loadingPage": "Chargement de la page\u2026",
     "failedToLoadPage": "\u00c9chec du chargement de la page : {{error}}",
     "imageDecodeError": "l\u2019image n\u2019a pas pu \u00eatre affich\u00e9e",
@@ -939,6 +943,10 @@
     "currentPasswordRequired": "Saisissez le mot de passe actuel pour effectuer ce changement.",
     "profileNotLocked": "Ce profil n\u2019a pas de verrou \u00e0 supprimer.",
     "opdsAuthRequired": "Ce catalogue n\u00e9cessite une connexion.",
+    "mobiNotEnabled": "La prise en charge des fichiers MOBI/AZW/AZW3 n\u2019est pas activ\u00e9e dans cette version.",
+    "storageWriteFailed": "Impossible d\u2019enregistrer le fichier dans votre dossier de biblioth\u00e8que. V\u00e9rifiez l\u2019espace disque et les permissions.",
+    "emptyArchive": "Cette archive ne contient aucune image prise en charge.",
+    "selectedPathIsFolder": "Le chemin s\u00e9lectionn\u00e9 est un dossier et non un fichier de livre.",
     "generic": "Une erreur s\u2019est produite. Veuillez r\u00e9essayer."
   },
 

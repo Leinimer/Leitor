@@ -67,12 +67,23 @@ const KIND_TO_KEY: Record<string, string> = {
  */
 export const MESSAGE_KEYS: Record<string, string> = {
   pdfium: "errors.pdfium",
+  "opds auth required": "errors.opdsAuthRequired",
+  "permission denied": "errors.permissionDenied",
+  "mobi/azw/azw3 support is not enabled": "errors.mobiNotEnabled",
+  "selected path is a folder": "errors.selectedPathIsFolder",
+  "failed to copy file to library": "errors.storageWriteFailed",
+  "cannot stat file": "errors.fileNotFound",
   "cannot open file": "errors.fileNotFound",
   "no such file or directory": "errors.fileNotFound",
   "book file not found": "errors.fileNotFound",
-  "permission denied": "errors.permissionDenied",
   "invalid format": "errors.invalidFormat",
   "unsupported file format": "errors.invalidFormat",
+  "invalid epub format": "errors.corrupt",
+  "failed to open pdf": "errors.corrupt",
+  "archive limit exceeded": "errors.tooLarge",
+  "cbz archive contains no supported image": "errors.emptyArchive",
+  "cbr archive contains no supported image": "errors.emptyArchive",
+  "cannot open rar archive": "errors.notRar",
   duplicate: "errors.duplicate",
   "chapter index": "errors.chapterIndex",
   corrupt: "errors.corrupt",
@@ -93,7 +104,6 @@ export const MESSAGE_KEYS: Record<string, string> = {
   "incorrect current password": "errors.incorrectPassword",
   "current password is required": "errors.currentPasswordRequired",
   "profile has no lock to remove": "errors.profileNotLocked",
-  "opds auth required": "errors.opdsAuthRequired",
 };
 
 /**
@@ -159,6 +169,17 @@ export function isBookFileError(raw: unknown): boolean {
 export function friendlyError(raw: unknown, t: TFunction): string {
   const { kind, message } = toCarrelError(raw);
   const lower = message.toLowerCase();
+
+  // Keep OPDS auth failures distinct even though their kind is PermissionDenied.
+  if (lower.includes("opds auth required")) {
+    return t("errors.opdsAuthRequired");
+  }
+
+  // Respect structured PermissionDenied before generic file-open substrings
+  // such as "Cannot open file: Access is denied. (os error 5)" on Windows.
+  if (kind === "PermissionDenied") {
+    return t("errors.permissionDenied");
+  }
 
   for (const [key, translationKey] of Object.entries(MESSAGE_KEYS)) {
     if (lower.includes(key)) return t(translationKey);

@@ -26,6 +26,9 @@ function Harness() {
   return (
     <div>
       <span data-testid="phase">{progress?.phase ?? "none"}</span>
+      <span data-testid="failures">
+        {(progress?.failures ?? []).map((f) => `${f.filename}:${f.kind}:${f.message}`).join("|")}
+      </span>
       <button onClick={() => void startFolder("/books")}>start</button>
       <button onClick={() => void retry()}>retry</button>
       <button onClick={() => dismiss()}>dismiss</button>
@@ -65,11 +68,38 @@ describe("ImportContext error handling", () => {
 
   it("persists a done batch that had failures instead of auto-clearing after 4s", async () => {
     render(<ImportProvider><Harness /></ImportProvider>);
-    emit({ phase: "done", imported: 15, errors: 2 });
+    emit({
+      phase: "done",
+      imported: 15,
+      errors: 2,
+      failures: [
+        { filename: "broken.pdf", path: "/books/broken.pdf", kind: "Internal", message: "pdfium library not found" },
+        { filename: "notes.txt", path: "/books/notes.txt", kind: "InvalidInput", message: "unsupported file format: .txt" },
+      ],
+    });
     expect(screen.getByTestId("phase")).toHaveTextContent("done");
+    expect(screen.getByTestId("failures")).toHaveTextContent(
+      "broken.pdf:Internal:pdfium library not found|notes.txt:InvalidInput:unsupported file format: .txt"
+    );
     act(() => vi.advanceTimersByTime(5000));
     // partial-failure summary stays so the failed count isn't a 4s flash
     expect(screen.getByTestId("phase")).toHaveTextContent("done");
+  });
+
+  it("persists a cancelled batch that had failures instead of auto-clearing after 4s", async () => {
+    render(<ImportProvider><Harness /></ImportProvider>);
+    emit({
+      phase: "cancelled",
+      imported: 1,
+      errors: 1,
+      failures: [
+        { filename: "locked.epub", path: "/books/locked.epub", kind: "PermissionDenied", message: "Cannot open file: Access is denied" },
+      ],
+    });
+    expect(screen.getByTestId("phase")).toHaveTextContent("cancelled");
+    expect(screen.getByTestId("failures")).toHaveTextContent("locked.epub:PermissionDenied");
+    act(() => vi.advanceTimersByTime(5000));
+    expect(screen.getByTestId("phase")).toHaveTextContent("cancelled");
   });
 
   it("dismiss() clears a persisted done-with-errors summary", async () => {

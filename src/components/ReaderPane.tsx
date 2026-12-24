@@ -219,7 +219,9 @@ export default function ReaderPane({
   const [pageCount, setPageCount] = useState(0);
   const [chapterHtml, setChapterHtml] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadingPhase, setLoadingPhase] = useState<"loadingBook" | "preparingPages">("loadingBook");
   const [error, setError] = useState<string | null>(null);
+  const [bookRetryCount, setBookRetryCount] = useState(0);
   const [tocOpen, setTocOpen] = useState(false);
   const [scrollProgress, setScrollProgress] = useState(0);
   const [showShortcuts, setShowShortcuts] = useState(false);
@@ -430,6 +432,18 @@ export default function ReaderPane({
     // flash stale content over the newly-switched book before get_book resolves.
     setInfoOpen(false);
     setBookDetail(null);
+    // Reset per-book reader state immediately so an error, missing-file
+    // dialog, or page count from a previous book can never bleed into the new
+    // book while its init() is in flight.
+    setError(null);
+    setChapterError(null);
+    setMissingFileDialog(false);
+    setPageCount(0);
+    setChapterIndex(0);
+    setChapterHtml("");
+    setAllChaptersHtml([]);
+    setAllChaptersLoaded(false);
+    setBookRetryCount(0);
     // F-1-5: re-baseline the same-book jump token to whatever arrived on
     // this commit. A vocabulary "jump to source" into a book that isn't
     // already open changes `bookId` and `jumpToken` together — without this
@@ -459,10 +473,15 @@ export default function ReaderPane({
     if (!bookId) return;
 
     let cancelled = false;
-    // Re-enter the loading state on book change so downstream effects (incl.
-    // the nav-history seed) wait for the new book's progress fetch instead
-    // of firing with the previous book's chapterIndex.
+    // Re-enter the loading state on book change or retry so downstream effects
+    // (incl. the nav-history seed) wait for the new book's metadata/progress
+    // fetch instead of firing with stale state.
     setLoading(true);
+    setLoadingPhase("loadingBook");
+    setError(null);
+    setChapterError(null);
+    setMissingFileDialog(false);
+    setPageCount(0);
 
     async function init() {
       try {
@@ -498,13 +517,16 @@ export default function ReaderPane({
         // progress instead, so skip the fetch and leave pageCount at 0.
         // PDF's page count comes from prepare_pdf below, which is deferred
         // until the resume page is known (so it can reserve the right page).
+        let resolvedPageCount = 0;
         if (bookInfo.format === "cbz" || bookInfo.format === "cbr") {
-          try {
-            const count = await invoke<number>("get_comic_page_count", { bookId });
-            if (!cancelled) setPageCount(count);
-          } catch {
-            // page count unavailable
+          const count = await invoke<number>("get_comic_page_count", { bookId });
+          if (cancelled) return;
+          if (!Number.isFinite(count) || count <= 0) {
+            setError(t("reader.noPagesFound"));
+            return;
           }
+          resolvedPageCount = count;
+          setPageCount(count);
         }
 
         // Resolved resume page — passed to prepare_comic as `startPage` so a
@@ -570,30 +592,44 @@ export default function ReaderPane({
           // page synchronously (the rest go to the background pass), so the
           // first request is a cache hit and doesn't race the background pass.
           // page_count comes back in the manifest; fall back to a direct count
-          // only if prepare_pdf fails (e.g. missing file hash).
+          // only if prepare_pdf fails (e.g. missing file hash). If both fail,
+          // surface the error instead of leaving pageCount at 0 forever.
+          if (!cancelled) setLoadingPhase("preparingPages");
+          let count = 0;
           try {
             const manifest = await invoke<{ page_count: number }>("prepare_pdf", {
               bookId,
               startPage: resumePage,
             });
-            if (!cancelled) setPageCount(manifest.page_count);
-          } catch (e) {
-            console.warn("PDF cache preparation failed, falling back to direct read:", e);
+            count = manifest?.page_count ?? 0;
+          } catch (prepareErr) {
+            console.warn("PDF cache preparation failed, falling back to direct read:", prepareErr);
             try {
-              const count = await invoke<number>("get_pdf_page_count", { bookId });
-              if (!cancelled) setPageCount(count);
-            } catch {
-              // page count unavailable
+              count = await invoke<number>("get_pdf_page_count", { bookId });
+            } catch (countErr) {
+              throw countErr ?? prepareErr;
             }
           }
+          if (cancelled) return;
+          if (!Number.isFinite(count) || count <= 0) {
+            setError(t("reader.noPagesFound"));
+            return;
+          }
+          resolvedPageCount = count;
+          setPageCount(count);
         } else if (bookInfo.format === "cbz" || bookInfo.format === "cbr") {
           // Page 0 + `startPage` are extracted eagerly; the rest stream in the
           // background (surfaced via the comic-extract-progress bar).
+          if (!cancelled) setLoadingPhase("preparingPages");
           try {
             await invoke("prepare_comic", { bookId, startPage: resumePage });
           } catch (e) {
             console.warn("Cache preparation failed, falling back to direct read:", e);
           }
+        }
+
+        if (!cancelled && resolvedPageCount > 0 && resumePage >= resolvedPageCount) {
+          setChapterIndex(0);
         }
       } catch (err) {
         if (!cancelled) {
@@ -613,7 +649,7 @@ export default function ReaderPane({
     return () => {
       cancelled = true;
     };
-  }, [bookId]);
+  }, [bookId, bookRetryCount]);
 
   // ---- Apply a same-book jump while already mounted (F-1-5) ----
   // The mount-time init effect above only consumes `initialChapterIndex`/
@@ -658,16 +694,16 @@ export default function ReaderPane({
   // ---- Fetch word counts for time-to-finish (HTML chapter formats) ----
 
   useEffect(() => {
-    if (!bookId || loading || !isHtmlBook) return;
+    if (!bookId || loading || error || missingFileDialog || !isHtmlBook) return;
     invoke<number[]>("get_chapter_word_counts", { bookId })
       .then(setChapterWordCounts)
       .catch(() => {}); // word counts are best-effort
-  }, [bookId, loading, isHtmlBook]);
+  }, [bookId, loading, error, missingFileDialog, isHtmlBook]);
 
   // ---- Load all chapters for continuous scroll mode ----
 
   useEffect(() => {
-    if (!bookId || loading || !isContinuous) {
+    if (!bookId || loading || error || missingFileDialog || !isContinuous) {
       setAllChaptersLoaded(false);
       setAllChaptersHtml([]);
       setChaptersLoaded(0);
@@ -719,7 +755,7 @@ export default function ReaderPane({
       cancelled = true;
       if (unlisten) unlisten();
     };
-  }, [bookId, loading, isContinuous, chapterRetryCount]);
+  }, [bookId, loading, error, missingFileDialog, isContinuous, chapterRetryCount]);
 
   // ---- Listen for background comic page-extraction progress (F-4-1) ----
   // Mirrors the `chapter-load-progress` lifecycle above: register the
@@ -899,7 +935,7 @@ export default function ReaderPane({
   // ---- Load chapter content when chapterIndex changes ----
 
   useEffect(() => {
-    if (!bookId || loading || isContinuous) return;
+    if (!bookId || loading || error || missingFileDialog || isContinuous || !isHtmlBook) return;
 
     // Reset scroll to the top of the new chapter unless we're restoring a
     // saved position or scrolling to a search match. Shared by the cache-hit
@@ -949,7 +985,7 @@ export default function ReaderPane({
     return () => {
       cancelled = true;
     };
-  }, [bookId, chapterIndex, loading, chapterRetryCount]);
+  }, [bookId, chapterIndex, loading, error, missingFileDialog, isContinuous, isHtmlBook, chapterRetryCount]);
 
   // ---- Prefetch adjacent chapters after the current one renders (F-4-3) ----
   // Gated on `chapterHtml` so this fires after the current chapter is on
@@ -2267,7 +2303,9 @@ export default function ReaderPane({
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full bg-paper">
-        <div className="text-sm text-ink-muted">{t("reader.loading")}</div>
+        <div className="text-sm text-ink-muted">
+          {loadingPhase === "preparingPages" ? t("reader.preparingPages") : t("reader.loading")}
+        </div>
       </div>
     );
   }
@@ -2288,12 +2326,20 @@ export default function ReaderPane({
         >
           {error}
         </p>
-        <button
-          onClick={() => navigate("/")}
-          className="px-4 py-2 bg-accent text-white rounded-xl hover:bg-accent-hover transition-colors text-sm font-medium"
-        >
-          {t("reader.backToLibrary")}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setBookRetryCount((c) => c + 1)}
+            className="px-4 py-2 bg-warm-subtle text-ink rounded-xl hover:bg-warm-border transition-colors text-sm font-medium"
+          >
+            {t("common.retry")}
+          </button>
+          <button
+            onClick={() => navigate("/")}
+            className="px-4 py-2 bg-accent text-white rounded-xl hover:bg-accent-hover transition-colors text-sm font-medium"
+          >
+            {t("reader.backToLibrary")}
+          </button>
+        </div>
       </div>
     );
   }
@@ -2851,8 +2897,28 @@ export default function ReaderPane({
               )}
             </div>
           ) : (
-            <div className="flex-1 flex items-center justify-center">
-              <p className="text-sm text-ink-muted">{t("reader.loadingPages")}</p>
+            <div
+              className="flex-1 flex flex-col items-center justify-center gap-3 p-8 text-center"
+              role="alert"
+              aria-live="assertive"
+            >
+              <p className="text-sm text-ink-muted max-w-md">
+                {t("reader.pagesUnavailable")}
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setBookRetryCount((c) => c + 1)}
+                  className="px-4 py-2 bg-warm-subtle text-ink rounded-xl hover:bg-warm-border transition-colors text-sm font-medium"
+                >
+                  {t("common.retry")}
+                </button>
+                <button
+                  onClick={() => navigate("/")}
+                  className="px-4 py-2 bg-accent text-white rounded-xl hover:bg-accent-hover transition-colors text-sm font-medium"
+                >
+                  {t("reader.backToLibrary")}
+                </button>
+              </div>
             </div>
           )
         ) : (

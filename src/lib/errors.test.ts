@@ -117,6 +117,33 @@ describe("friendlyError", () => {
             expect(friendlyError(err, mockT)).toBe("errors.currentPasswordRequired");
         });
 
+        it("respects structured PermissionDenied even when message starts with 'Cannot open file'", () => {
+            const err = { kind: "PermissionDenied", message: "Cannot open file: Access is denied. (os error 5)" };
+            expect(friendlyError(err, mockT)).toBe("errors.permissionDenied");
+        });
+
+        it("maps 'Cannot open file: Permission denied' string to permissionDenied instead of fileNotFound", () => {
+            expect(friendlyError("Cannot open file: Permission denied (os error 13)", mockT)).toBe("errors.permissionDenied");
+        });
+
+        it("maps MOBI disabled build errors", () => {
+            const err = { kind: "InvalidInput", message: "MOBI/AZW/AZW3 support is not enabled in this build" };
+            expect(friendlyError(err, mockT)).toBe("errors.mobiNotEnabled");
+        });
+
+        it("maps library storage copy errors while preserving PermissionDenied", () => {
+            expect(friendlyError({ kind: "Io", message: "Failed to copy file to library: disk full" }, mockT)).toBe("errors.storageWriteFailed");
+            expect(friendlyError({ kind: "PermissionDenied", message: "Failed to copy file to library: access denied" }, mockT)).toBe("errors.permissionDenied");
+        });
+
+        it("maps empty CBZ/CBR, corrupt EPUB/PDF, and folder-as-file errors", () => {
+            expect(friendlyError({ kind: "InvalidInput", message: "CBZ archive contains no supported image files" }, mockT)).toBe("errors.emptyArchive");
+            expect(friendlyError({ kind: "InvalidInput", message: "CBR archive contains no supported image files" }, mockT)).toBe("errors.emptyArchive");
+            expect(friendlyError({ kind: "InvalidInput", message: "failed to open PDF: damaged header" }, mockT)).toBe("errors.corrupt");
+            expect(friendlyError({ kind: "InvalidInput", message: "Invalid EPUB format: missing container.xml" }, mockT)).toBe("errors.corrupt");
+            expect(friendlyError({ kind: "InvalidInput", message: "Selected path is a folder, not a book file" }, mockT)).toBe("errors.selectedPathIsFolder");
+        });
+
         it("handles Error instances", () => {
             expect(friendlyError(new Error("HTTP error: connection reset"), mockT)).toBe("errors.networkError");
         });
