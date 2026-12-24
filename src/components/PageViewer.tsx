@@ -41,7 +41,8 @@ const BLOB_CACHE_MAX = 24;
 // PDFium sessions. Four pages ahead covers normal reading pauses.
 const PDF_PRELOAD_RADIUS = 4;
 const COMIC_PRELOAD_RADIUS = 2;
-const MAX_PRELOAD_INFLIGHT = 1;
+const MAX_PDF_PRELOAD_INFLIGHT = 1;
+const MAX_COMIC_PRELOAD_INFLIGHT = 2;
 
 // Enable with: localStorage.setItem("carrel-debug-pages", "1")
 // Disable with: localStorage.removeItem("carrel-debug-pages")
@@ -666,10 +667,11 @@ export default function PageViewer({
       totalPages,
       radius: isPdf ? PDF_PRELOAD_RADIUS : COMIC_PRELOAD_RADIUS,
     });
+    const maxInFlight = isPdf ? MAX_PDF_PRELOAD_INFLIGHT : MAX_COMIC_PRELOAD_INFLIGHT;
     let next = 0;
 
     const pump = () => {
-      if (cancelled || preloadActiveRef.current >= MAX_PRELOAD_INFLIGHT || next >= targets.length) {
+      if (cancelled || preloadActiveRef.current >= maxInFlight || next >= targets.length) {
         return;
       }
 
@@ -1027,14 +1029,16 @@ export default function PageViewer({
             or replacing the reader with a blocking loading screen. */}
         {loading && (
           <div
-            className="absolute bottom-4 right-4 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-warm-border/70 bg-surface/85 shadow-sm backdrop-blur-sm pointer-events-none"
+            className="absolute bottom-4 right-4 z-20 flex h-9 items-center gap-2 rounded-full border border-warm-border/70 bg-surface/90 px-3 shadow-sm backdrop-blur-sm pointer-events-none"
             role="status"
             aria-live="polite"
-            aria-label={t("reader.loadingPage")}
-            title={t("reader.loadingPage")}
+            aria-label={`${t("reader.loadingPage")} ${pageIndex + 1}`}
+            title={`${t("reader.loadingPage")} ${pageIndex + 1}`}
           >
-            <div className="h-4 w-4 border-2 border-accent/25 border-t-accent rounded-full animate-spin" />
-            <span className="sr-only">{t("reader.loadingPage")}</span>
+            <div className="h-4 w-4 shrink-0 border-2 border-accent/25 border-t-accent rounded-full animate-spin" />
+            <span className="text-xs font-medium text-ink">
+              {t("reader.loadingPage")} {pageIndex + 1}
+            </span>
           </div>
         )}
         {!loading && error && (
