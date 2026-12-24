@@ -588,35 +588,42 @@ export default function ReaderPane({
         // not-yet-cached page still works — the backend serves it on demand —
         // so this is purely an open-latency optimization.
         if (bookInfo.format === "pdf") {
-          // Establishes the page-cache manifest and renders only the resume
-          // page synchronously (the rest go to the background pass), so the
-          // first request is a cache hit and doesn't race the background pass.
-          // page_count comes back in the manifest; fall back to a direct count
-          // only if prepare_pdf fails (e.g. missing file hash). If both fail,
-          // surface the error instead of leaving pageCount at 0 forever.
-          if (!cancelled) setLoadingPhase("preparingPages");
-          let count = 0;
-          try {
-            const manifest = await invoke<{ page_count: number }>("prepare_pdf", {
-              bookId,
-              startPage: resumePage,
-            });
-            count = manifest?.page_count ?? 0;
-          } catch (prepareErr) {
-            console.warn("PDF cache preparation failed, falling back to direct read:", prepareErr);
-            try {
-              count = await invoke<number>("get_pdf_page_count", { bookId });
-            } catch (countErr) {
-              throw countErr ?? prepareErr;
-            }
+          // PDF imports already store the page count in books.total_chapters.
+          // Use that value immediately so the reader can mount without waiting
+          // for PDFium to scan the document and synchronously rasterize the
+          // resume page. The cache warm-up is launched in the background; page
+          // reads remain valid while it runs because get_pdf_page_bytes falls
+          // back to a direct render when no manifest exists yet.
+          let count = bookInfo.total_chapters;
+          if (!Number.isFinite(count) || count <= 0) {
+            // Legacy/incomplete rows may not have a stored count. Only those
+            // records need the slower PDFium count call before the UI opens.
+            count = await invoke<number>("get_pdf_page_count", { bookId });
           }
           if (cancelled) return;
           if (!Number.isFinite(count) || count <= 0) {
             setError(t("reader.noPagesFound"));
             return;
           }
+
           resolvedPageCount = count;
           setPageCount(count);
+
+          if (resumePage >= count) {
+            resumePage = 0;
+            setChapterIndex(0);
+            savedScrollPosition.current = null;
+            restoringScroll.current = null;
+          }
+
+          // Do not await this: prepare_pdf establishes the on-disk manifest,
+          // reserves the resume page, and starts the full background pass.
+          // The visible reader can load the requested page on demand while
+          // preparation proceeds, rather than showing a blocking "Loading
+          // page..." screen for the duration of PDFium's warm-up.
+          void invoke("prepare_pdf", { bookId, startPage: resumePage }).catch((prepareErr) => {
+            console.warn("PDF cache preparation failed; pages will render on demand:", prepareErr);
+          });
         } else if (bookInfo.format === "cbz" || bookInfo.format === "cbr") {
           // Page 0 + `startPage` are extracted eagerly; the rest stream in the
           // background (surfaced via the comic-extract-progress bar).
