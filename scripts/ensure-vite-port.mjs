@@ -30,27 +30,24 @@ function checkPort() {
 }
 
 async function main() {
-  if (!(await checkPort())) {
-    console.log(`Development port ${port} is available.`);
-    return;
-  }
-
-  console.log(`Port ${port} is occupied. Checking whether it belongs to this project's Vite server...`);
-
   if (process.platform === "win32") {
+    // A TCP probe bound only to 127.0.0.1 can miss a listener bound to
+    // localhost/IPv6. Ask Windows for every listener on this port first.
     const escapedRoot = root.replace(/'/g, "''");
     const ps = [
       `$root = '${escapedRoot}'`,
       `$owners = @(Get-NetTCPConnection -LocalPort ${port} -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique)`,
-      "if ($owners.Count -eq 0) { exit 0 }",
       "foreach ($ownerId in $owners) {",
+      "  if ($ownerId -eq 0) { continue }",
       "  $proc = Get-CimInstance Win32_Process -Filter \"ProcessId = $ownerId\"",
-      "  if ($null -eq $proc -or $proc.CommandLine -notmatch 'vite' -or $proc.CommandLine.IndexOf($root, [StringComparison]::OrdinalIgnoreCase) -lt 0) {",
-      "    Write-Error \"Port is occupied by a process that is not this checkout's Vite server (PID $ownerId). It was not stopped.\"",
+      "  $commandLine = if ($null -eq $proc) { '' } else { [string]$proc.CommandLine }",
+      "  $isThisVite = ($commandLine -match 'vite') -and ($commandLine.IndexOf($root, [StringComparison]::OrdinalIgnoreCase) -ge 0)",
+      "  if (-not $isThisVite) {",
+      "    Write-Error \"Port ${port} is occupied by another process (PID $ownerId). It was not stopped. Close that app or choose another port.\"",
       "    exit 2",
       "  }",
       "  Stop-Process -Id $ownerId -Force -ErrorAction Stop",
-      "  Write-Output \"Stopped old Vite process PID $ownerId\"",
+      "  Write-Output \"Stopped stale Leitor Vite process PID $ownerId\"",
       "}",
     ].join("; ");
     const result = run("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps]);
@@ -58,9 +55,9 @@ async function main() {
       throw new Error(result.stderr.trim() || `PowerShell exited with code ${result.status}`);
     }
     if (result.stdout.trim()) console.log(result.stdout.trim());
-  } else {
+  } else if (await checkPort()) {
     const owners = run("lsof", ["-ti", `tcp:${port}`, "-sTCP:LISTEN"]);
-    const pids = owners.stdout.split(/\s+/).filter(Boolean);
+    const pids = owners.stdout.split(/\\s+/).filter(Boolean);
     for (const pid of pids) {
       const cmd = run("ps", ["-p", pid, "-o", "command="]).stdout.trim();
       if (!cmd.includes("vite") || !cmd.includes(root)) {
@@ -71,17 +68,16 @@ async function main() {
     }
   }
 
-  // Give the OS time to release the listening socket before Vite binds it.
-  for (let attempt = 0; attempt < 30; attempt++) {
+  // Confirm the port is free after removing a stale project-owned Vite listener.
+  for (let attempt = 0; attempt < 40; attempt++) {
     if (!(await checkPort())) {
-      console.log(`Development port ${port} is ready.`);
+      console.log(`Development port ${port} is available.`);
       return;
     }
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    await new Promise((resolve) => setTimeout(resolve, 150));
   }
-  throw new Error(`Port ${port} is still occupied. Close the process using it and run pnpm tauri dev again.`);
+  throw new Error(`Port ${port} is still occupied. Close the process using it and run ABRIR-LEITOR.bat again.`);
 }
-
 main().catch((error) => {
   console.error(`Could not prepare the Tauri development port: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;
