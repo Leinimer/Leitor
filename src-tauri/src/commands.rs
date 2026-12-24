@@ -874,10 +874,7 @@ pub async fn import_book(
                             outcome.page_count
                         );
                         if !private_mode.load(Ordering::SeqCst) {
-                            let _ = page_cache::run_eviction(
-                                &cache,
-                                max_cache_size_mb,
-                            );
+                            let _ = page_cache::run_eviction(&cache, max_cache_size_mb);
                         }
                     }
                     Err(error) => {
