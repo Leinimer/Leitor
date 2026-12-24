@@ -3274,12 +3274,13 @@ pub async fn prepare_pdf(
     app: AppHandle,
 ) -> CarrelResult<page_cache::CacheManifest> {
     let _t = state.ipc_metrics.time("prepare_pdf");
-    // The frontend invokes this only after PageViewer has displayed its first
-    // page. Keep the legacy start_page argument for IPC compatibility, but do
-    // not synchronously render/reserve it: the visible page has already been
-    // served, and the background pass below warms all remaining cache entries.
+    // The frontend invokes this after the first visible page has loaded.
+    // Keep the legacy start_page argument for IPC compatibility; the first
+    // page is guaranteed to be present in the disk cache (new imports warm it
+    // in the background), and the background pass below fills the remaining
+    // pages without blocking the reader.
     let _ = start_page;
-    const PDF_PREWARM_PAGES: u32 = 0;
+    const PDF_PREWARM_PAGES: u32 = 1;
 
     let (book, max_size_mb) = {
         let conn = state.active_db()?.get()?;
