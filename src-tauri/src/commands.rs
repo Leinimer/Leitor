@@ -775,12 +775,18 @@ pub async fn import_book(
     let db_pool = state.active_db()?;
     let storage = state.active_storage()?;
     let covers_storage = state.covers_storage()?;
-    let import_mode = {
+    let (import_mode, max_cache_size_mb) = {
         let conn = db_pool.get()?;
-        db::get_setting(&conn, "import_mode")
+        let import_mode = db::get_setting(&conn, "import_mode")
             .ok()
             .flatten()
-            .unwrap_or_else(|| "import".to_string())
+            .unwrap_or_else(|| "import".to_string());
+        let max_cache_size_mb = db::get_setting(&conn, "page_cache_max_size_mb")
+            .ok()
+            .flatten()
+            .and_then(|value| value.parse::<u64>().ok())
+            .unwrap_or(page_cache::DEFAULT_MAX_CACHE_SIZE_MB);
+        (import_mode, max_cache_size_mb)
     };
     let book = import_book_inner(
         file_path,
@@ -808,8 +814,7 @@ pub async fn import_book(
             let book_id = book.id.clone();
             let private_mode = state.private_mode.clone();
             let foreground_renders = state.active_foreground_renders.clone();
-            let max_cache_bytes = page_cache::DEFAULT_MAX_CACHE_SIZE_MB
-                .saturating_mul(1024 * 1024);
+            let max_cache_bytes = max_cache_size_mb.saturating_mul(1024 * 1024);
 
             // Build the PDF page cache after the import dialog has returned.
             // The first page makes the book immediately available; the
@@ -873,7 +878,7 @@ pub async fn import_book(
                         if !private_mode.load(Ordering::SeqCst) {
                             let _ = page_cache::run_eviction(
                                 &cache,
-                                page_cache::DEFAULT_MAX_CACHE_SIZE_MB,
+                                max_cache_size_mb,
                             );
                         }
                     }
