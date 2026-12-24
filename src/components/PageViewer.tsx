@@ -1023,8 +1023,8 @@ export default function PageViewer({
           )}
         </div>
         {/* Keep the page canvas interactive while the requested bitmap loads.
-            A small corner spinner reports the work without covering the page
-            or replacing the reader with a blocking loading screen. */}
+            A compact status pill names the requested target page while the
+            previous bitmap remains underneath until the new one is ready. */}
         {loading && (
           <div
             className="absolute bottom-4 right-4 z-20 flex h-9 items-center gap-2 rounded-full border border-warm-border/70 bg-surface/90 px-3 shadow-sm backdrop-blur-sm pointer-events-none"
