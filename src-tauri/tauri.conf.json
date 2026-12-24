@@ -4,7 +4,7 @@
   "version": "3.3.2",
   "identifier": "com.mike.carrel",
   "build": {
-    "beforeDevCommand": "npm run tauri:prepare && npm run dev",
+    "beforeDevCommand": "npm run tauri:prepare && node scripts/ensure-vite-port.mjs && npm run dev",
     "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "npm run tauri:prepare && npm run build",
     "frontendDist": "../dist"
