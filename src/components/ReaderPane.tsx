@@ -1150,15 +1150,37 @@ export default function ReaderPane({
     [bookId, chapterIndex, getChapterScrollPosition]
   );
 
-  // Save progress on chapter change (paginated mode only — continuous tracks via scroll).
-  // Companion panes in split mode only persist progress when they're
-  // showing a different book than the primary pane (so each pane
-  // writes its own book's row). When both panes share a bookId the
-  // shell sets `canPersist` to primary-only.
+  // Save progress on chapter change for paginated HTML books. Fixed-layout
+  // books (PDF/CBZ/CBR) persist directly from PageViewer's page-change callback
+  // so the exact page is written immediately, without waiting for a React
+  // effect to run after navigation.
   useEffect(() => {
-    if (!effectivePersist || !bookId || loading || isContinuous) return;
+    if (!effectivePersist || !bookId || loading || isContinuous || !isHtmlBook) return;
     saveProgress(0);
   }, [chapterIndex, effectivePersist]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleFixedPageChange = useCallback((pageIndex: number) => {
+    setChapterIndex(pageIndex);
+    if (!effectivePersist || !bookId) return;
+
+    // Keep the private-mode behavior: remember only for this app session and
+    // never persist a private reading position to the database.
+    if (isPrivateRef.current) {
+      setVolatilePosition(bookId, { chapterIndex: pageIndex, scrollPosition: 0 });
+    }
+
+    invoke("save_reading_progress", {
+      bookId,
+      chapterIndex: pageIndex,
+      scrollPosition: 0,
+    }).then(() => {
+      setSaveIndicator(true);
+      window.setTimeout(() => setSaveIndicator(false), 1500);
+    }).catch(() => {
+      setSaveError(true);
+      window.setTimeout(() => setSaveError(false), 2000);
+    });
+  }, [bookId, effectivePersist]);
 
   // ---- Scroll tracking (paginated mode) ----
 
@@ -2861,7 +2883,7 @@ export default function ReaderPane({
                 format={bookFormat}
                 totalPages={pageCount}
                 initialPage={chapterIndex}
-                onPageChange={(index) => setChapterIndex(index)}
+                onPageChange={handleFixedPageChange}
                 onPageJump={(target) => recordJump(target, 0)}
                 dualPage={dualPage}
                 mangaMode={mangaMode}
