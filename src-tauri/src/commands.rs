@@ -768,7 +768,7 @@ pub async fn check_dir_writable(path: String) -> CarrelResult<bool> {
 pub async fn import_book(
     file_path: String,
     state: State<'_, AppState>,
-    _app: AppHandle,
+    app: AppHandle,
 ) -> CarrelResult<Book> {
     let _t = state.ipc_metrics.time("import_book");
     tracing::info!("importing book");
@@ -782,7 +782,7 @@ pub async fn import_book(
             .flatten()
             .unwrap_or_else(|| "import".to_string())
     };
-    import_book_inner(
+    let book = import_book_inner(
         file_path,
         db_pool,
         storage,
@@ -790,8 +790,33 @@ pub async fn import_book(
         &import_mode,
         false,
         ImportSource::Manual,
-    )
-    .map(ImportOutcome::into_book)
+    )?
+    .into_book();
+
+    // Prepare the first PDF page in the disk cache after import, without
+    // extending the import dialog's wait time. The reader can then paint the
+    // cover/first page from local cached bytes on its first open. Pages read
+    // later are added lazily by get_pdf_page_bytes, so the saved resume page
+    // is already cached when the book is reopened. Private mode deliberately
+    // skips persistent page-content caching.
+    if book.format == BookFormat::Pdf && !state.is_private() {
+        if let (Some(book_hash), Ok(file_path), Ok(cache)) = (
+            book.file_hash.clone(),
+            state.resolve_book_path(&book),
+            page_cache_storage(&app),
+        ) {
+            let book_id = book.id.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                if let Err(error) =
+                    page_cache::ensure_pdf_prewarmed(&cache, &book_id, &book_hash, &file_path, 1)
+                {
+                    log::warn!("initial PDF page cache warm-up failed for {book_id}: {error}");
+                }
+            });
+        }
+    }
+
+    Ok(book)
 }
 
 /// Distinguishes a freshly-imported book from one that already existed in the
