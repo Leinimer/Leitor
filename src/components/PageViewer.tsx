@@ -545,11 +545,9 @@ export default function PageViewer({
     let cancelled = false;
     let rafId: number | undefined;
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
-    // Keep the currently displayed page visible while the next page is being
-    // fetched. The spinner is only useful on the initial load (or when there is
-    // no bitmap to show); covering the reader on every page turn makes normal
-    // reading feel like a sequence of blocking page loads. The new bitmap
-    // replaces the old one as soon as it is ready.
+    // Keep the last bitmap underneath while the requested page is fetched,
+    // but mark every real page turn as loading. The status pill names the new
+    // target page so the previous bitmap is never mistaken for the current page.
     const sameBook = prevLoadKeyRef.current.book === bookId;
     const samePageReload =
       sameBook &&
@@ -562,8 +560,7 @@ export default function PageViewer({
       right: spread.right,
       retry: retryCount,
     };
-    const hasVisibleBitmap = leftImageDataRef.current !== null;
-    if (!samePageReload && (!hasVisibleBitmap || !sameBook)) setLoading(true);
+    if (!samePageReload) setLoading(true);
     setError(null);
     // Keep the last displayed identity while loading. The image elements
     // are keyed by {bookId, page}, so when a new bitmap arrives the old
