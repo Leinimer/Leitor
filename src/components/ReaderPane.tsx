@@ -616,7 +616,11 @@ export default function ReaderPane({
           // saved page in the background. The first foreground read can then
           // populate the cache instead of taking the uncached direct-render path.
           try {
-            await invoke("prepare_pdf", { bookId, startPage: resumePage });
+            await invoke("prepare_pdf", {
+              bookId,
+              startPage: resumePage,
+              startBackground: false,
+            });
           } catch (prepareErr) {
             console.warn(
               "PDF cache preparation failed; pages will render on demand:",
@@ -1165,6 +1169,20 @@ export default function ReaderPane({
     if (!effectivePersist || !bookId || loading || isContinuous || !isHtmlBook) return;
     saveProgress(0);
   }, [chapterIndex, effectivePersist]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const preparePdfCacheAfterFirstPage = useCallback((pageIndex: number) => {
+    if (bookFormat !== "pdf" || !bookId) return;
+    // The initial foreground read has now either hit or populated the cache.
+    // Start filling remaining pages only after it completes, so background
+    // PDFium work cannot delay the page the user is waiting to see.
+    void invoke("prepare_pdf", {
+      bookId,
+      startPage: pageIndex,
+      startBackground: true,
+    }).catch((prepareErr) => {
+      console.warn("PDF background cache preparation failed:", prepareErr);
+    });
+  }, [bookFormat, bookId]);
 
   const handleFixedPageChange = useCallback((pageIndex: number) => {
     setChapterIndex(pageIndex);
@@ -2890,6 +2908,7 @@ export default function ReaderPane({
                 format={bookFormat}
                 totalPages={pageCount}
                 initialPage={chapterIndex}
+                onInitialPageLoaded={preparePdfCacheAfterFirstPage}
                 onPageChange={handleFixedPageChange}
                 onPageJump={(target) => recordJump(target, 0)}
                 dualPage={dualPage}
