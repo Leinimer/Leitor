@@ -81,7 +81,7 @@ tokio = { version = "1", features = ["macros"] }
 wiremock = "0.6"
 
 [features]
-default = ["sftp"]
+default = []
 # Delegate to carrel-core's sftp feature since `backup` now lives in the core
 # crate (#63 M5). Keeping the desktop flag as a convenience pass-through.
 sftp = ["carrel-core/sftp"]
